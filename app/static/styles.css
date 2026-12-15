@@ -1431,3 +1431,9 @@ a {
     animation-iteration-count: 1 !important;
   }
 }
+
+
+.product-grid[hidden],
+.offer-list[hidden] {
+  display: none;
+}
