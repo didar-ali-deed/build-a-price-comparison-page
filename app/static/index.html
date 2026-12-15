@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="Compare sample product prices across multiple stores with PricePilot.">
+  <title>PricePilot — Compare before you buy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="announcement">
+    <span class="announcement-dot"></span>
+    A clearer way to compare prices <span class="announcement-divider">/</span>
+    <span class="announcement-note">Demo catalog · Sample offers only</span>
+  </div>
+
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="PricePilot home">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span>pricepilot<span class="brand-period">.</span></span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a class="active" href="#catalog">Explore products</a>
+      <a href="#how-it-works">How it works</a>
+      <a class="api-link" href="/docs" target="_blank" rel="noreferrer">API docs <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="header-cta" href="#catalog">Start comparing <span aria-hidden="true">→</span></a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> SMARTER SHOPPING STARTS HERE</div>
+        <h1>Find the right price.<br><span>Keep the difference.</span></h1>
+        <p class="hero-description">Compare product offers side by side, spot the lowest listed price, and make your next purchase with more confidence.</p>
+        <a class="hero-button" href="#catalog">Explore the catalog <span aria-hidden="true">↓</span></a>
+        <div class="hero-proof">
+          <div class="proof-avatars" aria-hidden="true"><span>✓</span><span>↗</span><span>₨</span></div>
+          <span>One view. Multiple offers. Better decisions.</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-label="Illustration of comparing product prices">
+        <div class="art-orbit orbit-one"></div>
+        <div class="art-orbit orbit-two"></div>
+        <div class="art-card art-card-back">
+          <div class="mini-store"><span class="store-symbol">T</span><span>Tech Avenue</span><strong>₨ 13,450</strong></div>
+          <div class="mini-store"><span class="store-symbol store-purple">G</span><span>Gadget House</span><strong>₨ 12,999</strong></div>
+        </div>
+        <div class="art-card art-card-front">
+          <div class="art-card-top"><span>BEST OFFER FOUND</span><span class="sparkle">✦</span></div>
+          <div class="art-product-icon">⌁</div>
+          <div class="art-product-name">Wireless headphones</div>
+          <div class="art-price-label">Lowest listed price</div>
+          <div class="art-price">₨ 12,499</div>
+          <div class="art-savings"><span>↓</span> Compare 3 sample stores</div>
+        </div>
+        <div class="floating-badge"><span>✓</span> Price checked</div>
+        <div class="art-decoration decor-a"></div>
+        <div class="art-decoration decor-b"></div>
+      </div>
+    </section>
+
+    <section class="trust-strip" aria-label="Project features">
+      <div><span class="strip-icon">⌕</span><span>Search products</span></div>
+      <div><span class="strip-icon">⇄</span><span>Compare offers</span></div>
+      <div><span class="strip-icon">₨</span><span>See price differences</span></div>
+      <div><span class="strip-icon">⌁</span><span>Simple, clear results</span></div>
+    </section>
+
+    <section class="catalog-section" id="catalog">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> THE PRODUCT CATALOG</div>
+          <h2>Compare with <span>clarity.</span></h2>
+          <p>Explore the catalog, open store offers, and select two to four products to compare.</p>
+        </div>
+        <div class="catalog-count"><strong id="resultsCount">—</strong><span>products to explore</span></div>
+      </div>
+
+      <div class="catalog-toolbar">
+        <label class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="searchInput" type="search" placeholder="Search products, brands, categories..." autocomplete="off" aria-label="Search products">
+          <kbd>/</kbd>
+        </label>
+        <label class="sort-control">
+          <span>Sort by</span>
+          <select id="sortSelect" aria-label="Sort products">
+            <option value="price_asc">Lowest price</option>
+            <option value="price_desc">Highest price</option>
+            <option value="name_asc">Product name</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="filter-row">
+        <div id="categoryFilters" class="category-filters" aria-label="Filter by category"></div>
+        <span class="filter-hint">Select up to 4 products to compare</span>
+      </div>
+
+      <div id="catalogStatus" class="status-message" role="status" aria-live="polite">Loading products…</div>
+      <div id="productGrid" class="product-grid"></div>
+      <div id="emptyState" class="empty-state" hidden>
+        <div class="empty-icon">⌕</div>
+        <h3>No products found</h3>
+        <p>Try another search term or choose a different category.</p>
+        <button id="resetFilters" class="text-button" type="button">Clear filters</button>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="how-section">
+      <div class="how-intro">
+        <div class="eyebrow"><span class="eyebrow-line"></span> A BETTER WAY TO DECIDE</div>
+        <h2>Less tab switching.<br><span>More confidence.</span></h2>
+        <p>PricePilot brings product offers into one straightforward comparison workflow.</p>
+      </div>
+      <div class="steps">
+        <article class="step-card"><span class="step-number">01</span><div class="step-icon">⌕</div><h3>Find a product</h3><p>Search the demo catalog or filter by category to narrow down your options.</p></article>
+        <article class="step-card"><span class="step-number">02</span><div class="step-icon">⇄</div><h3>Compare offers</h3><p>Open a product to inspect its sample store offers, or select products for a side-by-side view.</p></article>
+        <article class="step-card"><span class="step-number">03</span><div class="step-icon">✓</div><h3>Choose confidently</h3><p>Review the lowest listed offer and the price spread before making your decision.</p></article>
+      </div>
+    </section>
+
+    <section class="data-note" aria-label="Data disclaimer">
+      <span class="data-note-icon">i</span>
+      <div><strong>About the prices shown</strong><p id="dataNotice">This project uses illustrative sample prices and retailer names. It does not scrape stores or provide live market prices.</p></div>
+    </section>
+  </main>
+
+  <aside id="compareTray" class="compare-tray" aria-label="Selected products for comparison" hidden>
+    <div class="tray-copy"><strong id="selectedCount">0 products selected</strong><span>Choose 2–4 products to compare</span></div>
+    <div id="selectedProducts" class="selected-products"></div>
+    <div class="tray-actions">
+      <button id="clearSelection" class="clear-button" type="button">Clear</button>
+      <button id="compareButton" class="compare-button" type="button" disabled>Compare now <span aria-hidden="true">→</span></button>
+    </div>
+  </aside>
+
+  <section id="comparisonSection" class="comparison-section" hidden>
+    <div class="comparison-heading">
+      <div><div class="eyebrow"><span class="eyebrow-line"></span> SIDE-BY-SIDE RESULTS</div><h2>Your comparison<span>.</span></h2></div>
+      <button id="closeComparison" class="close-button" type="button">Close comparison ×</button>
+    </div>
+    <div id="comparisonSummary" class="comparison-summary"></div>
+    <div id="comparisonResults" class="comparison-results"></div>
+    <p id="comparisonNotice" class="comparison-notice"></p>
+  </section>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="/"><span class="brand-mark">P</span><span>pricepilot<span class="brand-period">.</span></span></a>
+    <span>Built with FastAPI · Product comparison demo</span>
+    <a href="/docs" target="_blank" rel="noreferrer">Explore the API ↗</a>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
