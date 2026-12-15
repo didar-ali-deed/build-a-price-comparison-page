@@ -1,6 +1,6 @@
 """Small, transparent demo catalog used by the sample application."""
 
-from app.schemas import PriceOffer, Product
+from .schemas import PriceOffer, Product
 
 
 DATA_NOTICE = (
