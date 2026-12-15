@@ -57,7 +57,11 @@ def categories() -> list[str]:
 
 @app.get("/api/products", response_model=CatalogResponse, tags=["Catalog"])
 def products(
-    q: str | None = Query(default=None, max_length=100, description="Search name, brand, or category"),
+    q: str | None = Query(
+        default=None,
+        max_length=100,
+        description="Search name, brand, or category",
+    ),
     category: str | None = Query(default=None, max_length=60),
     sort_by: Literal["price_asc", "price_desc", "name_asc"] = "price_asc",
     limit: int = Query(default=50, ge=1, le=100),
