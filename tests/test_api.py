@@ -1,5 +1,7 @@
 """API contract tests for the sample catalog and comparison workflow."""
 
+from decimal import Decimal
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -32,14 +34,14 @@ def test_catalog_search_and_category_filters() -> None:
 
 def test_catalog_sorts_by_lowest_price() -> None:
     response = client.get("/api/products", params={"sort_by": "price_asc"})
-    prices = [item["lowest_price"] for item in response.json()["items"]]
+    prices = [Decimal(str(item["lowest_price"])) for item in response.json()["items"]]
     assert prices == sorted(prices)
 
 
 def test_product_detail_sorts_offers_from_lowest_price() -> None:
     response = client.get("/api/products/headphones-01")
     assert response.status_code == 200
-    prices = [offer["price"] for offer in response.json()["offers"]]
+    prices = [Decimal(str(offer["price"])) for offer in response.json()["offers"]]
     assert prices == sorted(prices)
 
 
@@ -56,8 +58,10 @@ def test_compare_returns_best_offer_and_price_spread() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert len(payload["items"]) == 2
-    assert payload["items"][0]["best_offer"]["price"] == 12499
-    assert payload["potential_savings"] > 0
+    best_price = Decimal(str(payload["items"][0]["best_offer"]["price"]))
+    savings = Decimal(str(payload["potential_savings"]))
+    assert best_price == Decimal("12499")
+    assert savings > 0
 
 
 def test_compare_rejects_duplicate_products() -> None:
