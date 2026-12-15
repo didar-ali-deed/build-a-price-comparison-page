@@ -1,0 +1,139 @@
+# PricePilot — FastAPI Price Comparison
+
+PricePilot is a small, full-stack product price comparison demo. It turns the original static pricing-card concept into a searchable product catalog with a typed FastAPI backend, sample retailer offers, side-by-side comparisons, API documentation, and automated tests.
+
+> **Important data note:** Product names, retailer names, stock labels, and prices bundled with this repository are illustrative sample data in PKR. They are not live prices, verified listings, or retailer endorsements. The application does not scrape retailer websites or make purchase requests.
+
+## Features
+
+- Responsive browser interface with product search, category filters, and sorting.
+- Product detail endpoint showing offers ordered from lowest to highest price.
+- Compare two to four selected products in one request.
+- Lowest offer, highest offer, and per-product price spread calculations.
+- Pydantic request and response validation with useful HTTP errors.
+- Interactive OpenAPI documentation at /docs and alternative documentation at /redoc.
+- Pytest API contract tests, Ruff linting, GitHub Actions CI, and a Docker image.
+
+## Technology
+
+- **Backend:** Python 3.10+, FastAPI, Pydantic
+- **ASGI server:** Uvicorn
+- **Frontend:** HTML, CSS, and vanilla JavaScript
+- **Testing and quality:** pytest, HTTPX, Ruff, GitHub Actions
+- **Container:** Docker
+
+## Project structure
+
+~~~text
+.
+├── app/
+│   ├── main.py                 # FastAPI app and HTTP routes
+│   ├── schemas.py              # Pydantic request/response models
+│   ├── data.py                 # Clearly labelled demo product catalog
+│   ├── services/
+│   │   └── comparison.py       # Search, sorting, and comparison logic
+│   └── static/
+│       ├── index.html          # Browser application
+│       ├── styles.css
+│       └── app.js
+├── tests/
+│   └── test_api.py
+├── .github/workflows/ci.yml
+├── Dockerfile
+├── requirements.txt
+├── requirements-dev.txt
+└── pyproject.toml
+~~~
+
+## Run locally
+
+### 1. Create an environment
+
+**Windows PowerShell**
+
+~~~powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+~~~
+
+**macOS / Linux**
+
+~~~bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+~~~
+
+### 2. Start the server
+
+From the repository root:
+
+~~~bash
+uvicorn app.main:app --reload
+~~~
+
+Open the application at http://127.0.0.1:8000.
+
+- Interactive API docs: http://127.0.0.1:8000/docs
+- ReDoc: http://127.0.0.1:8000/redoc
+- Health check: http://127.0.0.1:8000/api/health
+
+## API reference
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /api/health | Service health and version |
+| GET | /api/categories | Available product categories |
+| GET | /api/products | Search, filter, sort, and list products |
+| GET | /api/products/{product_id} | Product details and sorted offers |
+| POST | /api/compare | Compare between two and four products |
+| GET | /api/data-notice | Explain the bundled sample data |
+
+### List and search products
+
+~~~http
+GET /api/products?q=wireless&category=Audio&sort_by=price_asc&limit=20
+~~~
+
+Supported sort values are price_asc, price_desc, and name_asc.
+
+### Compare products
+
+~~~bash
+curl -X POST http://127.0.0.1:8000/api/compare \
+  -H "Content-Type: application/json" \
+  -d '{"product_ids":["headphones-01","watch-01"]}'
+~~~
+
+The response includes each product's offers sorted from cheapest to most expensive, the best offer, the price spread, and aggregate low/high totals. The aggregate values add each product's own offer independently; they do not represent a single-store checkout basket.
+
+## Run tests and lint
+
+~~~bash
+ruff check app tests
+pytest
+~~~
+
+The test suite covers health checks, catalog search and filtering, ordering, product details, comparison calculations, invalid requests, missing products, and homepage delivery.
+
+## Run with Docker
+
+~~~bash
+docker build -t pricepilot .
+docker run --rm -p 8000:8000 pricepilot
+~~~
+
+Then visit http://localhost:8000.
+
+## Data and production scope
+
+The bundled catalog is intentionally static and in-memory so the project can run without API keys, paid services, database setup, or retailer access. This makes the repository reproducible for learning and demonstration, but it is **not a live shopping comparison service**.
+
+A production extension could add a persistent database, scheduled ingestion from retailer-approved APIs or feeds, source attribution and price timestamps, currency conversion, user watchlists, and monitoring. Any real retailer integration should follow that provider's terms and published API limits. Until those integrations exist, the UI and API explicitly identify the catalog as sample data.
+
+## License and attribution
+
+This repository is an educational project fork. Review the original source's license and attribution requirements before redistributing the original assets or assigning a license to the combined project.
