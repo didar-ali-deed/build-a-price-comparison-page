@@ -10,6 +10,13 @@ const state = {
   pageSize: 12,
   total: 0,
   sortBy: "price_asc",
+  accessToken: sessionStorage.getItem("pricepilot_access_token") || "",
+  user: null,
+  wishlist: new Set(),
+  wishlistItems: [],
+  alerts: [],
+  notifications: [],
+  alertProductId: null,
   products: [],
   productCache: new Map(),
   selected: new Set(),
@@ -39,7 +46,22 @@ const elements = {
   comparisonResults: document.getElementById("comparisonResults"),
   comparisonNotice: document.getElementById("comparisonNotice"),
   dataNotice: document.getElementById("dataNotice"),
-  toast: document.getElementById("toast")
+  toast: document.getElementById("toast"),
+  accountButton: document.getElementById("accountButton"),
+  accountDialog: document.getElementById("accountDialog"),
+  authForms: document.getElementById("authForms"),
+  loginForm: document.getElementById("loginForm"),
+  registerForm: document.getElementById("registerForm"),
+  accountPanel: document.getElementById("accountPanel"),
+  accountEmail: document.getElementById("accountEmail"),
+  accountStatus: document.getElementById("accountStatus"),
+  wishlistItems: document.getElementById("wishlistItems"),
+  alertItems: document.getElementById("alertItems"),
+  notificationItems: document.getElementById("notificationItems"),
+  alertDialog: document.getElementById("alertDialog"),
+  alertForm: document.getElementById("alertForm"),
+  alertTargetPrice: document.getElementById("alertTargetPrice"),
+  alertProductName: document.getElementById("alertProductName")
 };
 
 function escapeHTML(value) {
@@ -159,6 +181,10 @@ function renderProducts(products) {
       '<div class="card-actions">',
       '<button class="card-button" type="button" data-action="offers" data-id="' +
         escapeHTML(product.id) + '">View offers</button>',
+      '<button class="card-button" type="button" data-action="wishlist" data-id="' +
+        escapeHTML(product.id) + '">' + (state.wishlist.has(product.id) ? "♥ Saved" : "♡ Save") + "</button>",
+      '<button class="card-button" type="button" data-action="alert" data-id="' +
+        escapeHTML(product.id) + '">Price alert</button>',
       '<button class="card-button primary' + (selected ? " selected" : "") +
         '" type="button" data-action="select" data-id="' + escapeHTML(product.id) + '">' +
         (selected ? "✓ Added" : "+ Compare") + "</button>",
@@ -329,6 +355,176 @@ function renderComparison(payload) {
   elements.comparison.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function authHeaders(extra) {
+  return Object.assign(
+    { Authorization: "Bearer " + state.accessToken },
+    extra || {}
+  );
+}
+
+function showAuthForms(register) {
+  elements.authForms.hidden = false;
+  elements.accountPanel.hidden = true;
+  elements.loginForm.hidden = Boolean(register);
+  elements.registerForm.hidden = !register;
+  elements.accountStatus.textContent = "";
+}
+
+function renderAccountPanel() {
+  elements.accountEmail.textContent = state.user.email;
+  elements.wishlistItems.innerHTML = state.wishlistItems.length
+    ? state.wishlistItems.map(function (item) {
+      return '<div class="account-list-item"><span>' +
+        escapeHTML(item.product.name) + '<small>' + formatPrice(item.product.lowest_price) +
+        '</small></span><button type="button" data-remove-wishlist="' +
+        escapeHTML(item.product.id) + '">Remove</button></div>';
+    }).join("")
+    : '<p class="account-empty">No saved products yet.</p>';
+  elements.alertItems.innerHTML = state.alerts.length
+    ? state.alerts.map(function (alert) {
+      return '<div class="account-list-item"><span>' +
+        escapeHTML(alert.product_name) + '<small>Target: ' +
+        escapeHTML(alert.currency) + " " + formatPrice(alert.target_price) +
+        " · " + (alert.is_active ? "Active" : "Triggered") +
+        '</small></span><button type="button" data-delete-alert="' +
+        alert.id + '">Delete</button></div>';
+    }).join("")
+    : '<p class="account-empty">No price alerts yet.</p>';
+  elements.notificationItems.innerHTML = state.notifications.length
+    ? state.notifications.map(function (notification) {
+      return '<div class="account-list-item' + (notification.read_at ? "" : " unread") +
+        '"><span>' + escapeHTML(notification.message) +
+        '<small>' + new Date(notification.created_at).toLocaleString() + "</small></span>" +
+        (notification.read_at ? "" : '<button type="button" data-read-notification="' +
+          notification.id + '">Mark read</button>') + "</div>";
+    }).join("")
+    : '<p class="account-empty">No notifications yet.</p>';
+}
+
+async function syncAccount() {
+  if (!state.accessToken) {
+    state.user = null;
+    state.wishlist.clear();
+    state.wishlistItems = [];
+    state.alerts = [];
+    state.notifications = [];
+    elements.accountButton.textContent = "Sign in";
+    renderProducts(state.products);
+    return;
+  }
+  try {
+    const headers = authHeaders();
+    const results = await Promise.all([
+      requestJSON("/api/auth/me", { headers: headers }),
+      requestJSON("/api/wishlist", { headers: headers }),
+      requestJSON("/api/alerts", { headers: headers }),
+      requestJSON("/api/notifications", { headers: headers })
+    ]);
+    state.user = results[0];
+    state.wishlistItems = results[1].items;
+    state.wishlist = new Set(state.wishlistItems.map(function (item) {
+      return item.product.id;
+    }));
+    state.alerts = results[2];
+    state.notifications = results[3];
+    elements.accountButton.textContent = "My account";
+    renderAccountPanel();
+    renderProducts(state.products);
+  } catch (error) {
+    state.accessToken = "";
+    sessionStorage.removeItem("pricepilot_access_token");
+    state.user = null;
+    state.wishlist.clear();
+    elements.accountButton.textContent = "Sign in";
+    showToast("Your session expired. Please sign in again.");
+  }
+}
+
+async function submitAuthentication(form, endpoint) {
+  const formData = new FormData(form);
+  const payload = {
+    email: formData.get("email"),
+    password: formData.get("password")
+  };
+  elements.accountStatus.textContent = "Please wait…";
+  try {
+    const result = await requestJSON(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    state.accessToken = result.access_token;
+    sessionStorage.setItem("pricepilot_access_token", state.accessToken);
+    state.user = result.user;
+    await syncAccount();
+    elements.accountDialog.close();
+    showToast("Welcome to PricePilot.");
+  } catch (error) {
+    elements.accountStatus.textContent = error.message;
+  }
+}
+
+async function toggleWishlist(productId) {
+  if (!state.accessToken) {
+    showAuthForms(false);
+    elements.accountDialog.showModal();
+    elements.accountStatus.textContent = "Sign in to save products.";
+    return;
+  }
+  try {
+    if (state.wishlist.has(productId)) {
+      await requestJSON("/api/wishlist/" + encodeURIComponent(productId), {
+        method: "DELETE",
+        headers: authHeaders()
+      });
+    } else {
+      await requestJSON("/api/wishlist/" + encodeURIComponent(productId), {
+        method: "POST",
+        headers: authHeaders()
+      });
+    }
+    await syncAccount();
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+function openPriceAlert(productId) {
+  if (!state.accessToken) {
+    showAuthForms(false);
+    elements.accountDialog.showModal();
+    elements.accountStatus.textContent = "Sign in to create price alerts.";
+    return;
+  }
+  const product = state.productCache.get(productId);
+  if (!product) return;
+  state.alertProductId = productId;
+  elements.alertProductName.textContent = product.name;
+  elements.alertTargetPrice.value = Number(product.lowest_price).toFixed(2);
+  elements.alertDialog.showModal();
+}
+
+async function savePriceAlert(event) {
+  event.preventDefault();
+  if (!state.alertProductId) return;
+  try {
+    await requestJSON("/api/alerts", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        product_id: state.alertProductId,
+        target_price: elements.alertTargetPrice.value,
+        currency: "PKR"
+      })
+    });
+    elements.alertDialog.close();
+    await syncAccount();
+    showToast("Price alert saved.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
 async function compareSelected() {
   const productIds = Array.from(state.selected);
   if (productIds.length < 2 || productIds.length > 4) return;
@@ -361,6 +557,7 @@ elements.sort.addEventListener("change", function (event) {
   state.sortBy = event.target.value;
   state.page = 0;
   loadProducts();
+syncAccount();
 });
 
 elements.categories.addEventListener("click", function (event) {
@@ -379,6 +576,10 @@ elements.grid.addEventListener("click", function (event) {
     toggleSelection(productId);
   } else if (button.dataset.action === "offers") {
     toggleOffers(productId, button);
+  } else if (button.dataset.action === "wishlist") {
+    toggleWishlist(productId);
+  } else if (button.dataset.action === "alert") {
+    openPriceAlert(productId);
   }
 });
 
@@ -419,6 +620,81 @@ elements.pagination.addEventListener("click", function (event) {
 });
 
 elements.compareButton.addEventListener("click", compareSelected);
+
+elements.accountButton.addEventListener("click", function () {
+  if (state.user) {
+    elements.authForms.hidden = true;
+    elements.accountPanel.hidden = false;
+    renderAccountPanel();
+  } else {
+    showAuthForms(false);
+  }
+  elements.accountDialog.showModal();
+});
+
+document.getElementById("showRegister").addEventListener("click", function () {
+  showAuthForms(true);
+});
+
+document.getElementById("showLogin").addEventListener("click", function () {
+  showAuthForms(false);
+});
+
+elements.loginForm.addEventListener("submit", function (event) {
+  event.preventDefault();
+  submitAuthentication(elements.loginForm, "/api/auth/login");
+});
+
+elements.registerForm.addEventListener("submit", function (event) {
+  event.preventDefault();
+  submitAuthentication(elements.registerForm, "/api/auth/register");
+});
+
+document.getElementById("logoutButton").addEventListener("click", function () {
+  state.accessToken = "";
+  sessionStorage.removeItem("pricepilot_access_token");
+  state.user = null;
+  syncAccount();
+  elements.accountDialog.close();
+  showToast("You have signed out.");
+});
+
+elements.accountPanel.addEventListener("click", async function (event) {
+  const removeWishlist = event.target.closest("[data-remove-wishlist]");
+  const deleteAlert = event.target.closest("[data-delete-alert]");
+  const readNotification = event.target.closest("[data-read-notification]");
+  try {
+    if (removeWishlist) {
+      await requestJSON("/api/wishlist/" + encodeURIComponent(removeWishlist.dataset.removeWishlist), {
+        method: "DELETE",
+        headers: authHeaders()
+      });
+    } else if (deleteAlert) {
+      await requestJSON("/api/alerts/" + deleteAlert.dataset.deleteAlert, {
+        method: "DELETE",
+        headers: authHeaders()
+      });
+    } else if (readNotification) {
+      await requestJSON("/api/notifications/" + readNotification.dataset.readNotification + "/read", {
+        method: "POST",
+        headers: authHeaders()
+      });
+    } else {
+      return;
+    }
+    await syncAccount();
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+elements.alertForm.addEventListener("submit", savePriceAlert);
+
+document.querySelectorAll("[data-close-dialog]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    document.getElementById(button.dataset.closeDialog).close();
+  });
+});
 
 document.getElementById("closeComparison").addEventListener("click", function () {
   elements.comparison.hidden = true;

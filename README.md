@@ -11,6 +11,7 @@ PricePilot is a small, full-stack product price comparison demo. It turns the or
 - SQLite-backed product, retailer-offer, user, wishlist, price-alert, and notification storage, automatically initialized and seeded on first run.
 - User registration and login with PBKDF2 password hashing and signed, expiring bearer tokens.
 - Authenticated wishlists and target-price alerts with in-app notifications when an available offer meets the target.
+- Browser sign-in and registration, session-scoped access tokens, saved-product actions, alert creation, and account notification management.
 - Historical price observations recorded when a retailer offer's price changes, available at /api/products/{product_id}/price-history.
 - Comparison calculations exclude out-of-stock offers and return HTTP 409 when a product has no purchasable offers.
 - Optional retailer product links are restricted to HTTP/HTTPS URLs and open safely in a new tab.
