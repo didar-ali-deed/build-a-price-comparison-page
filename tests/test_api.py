@@ -102,8 +102,10 @@ def test_homepage_is_served() -> None:
 
 
 
-def test_product_summary_prefers_a_purchasable_offer(monkeypatch) -> None:
-    product = PRODUCTS["headphones-01"].model_copy(
+def test_product_summary_prefers_a_purchasable_offer() -> None:
+    original = database.get_product_by_id("headphones-01")
+    assert original is not None
+    product = original.model_copy(
         update={
             "offers": [
                 PriceOffer(
@@ -130,8 +132,10 @@ def test_product_summary_prefers_a_purchasable_offer(monkeypatch) -> None:
     assert response.json()["offers"][0]["id"] == "available"
 
 
-def test_comparison_ignores_out_of_stock_offers(monkeypatch) -> None:
-    product = PRODUCTS["headphones-01"].model_copy(
+def test_comparison_ignores_out_of_stock_offers() -> None:
+    original = database.get_product_by_id("headphones-01")
+    assert original is not None
+    product = original.model_copy(
         update={
             "offers": [
                 PriceOffer(
@@ -155,7 +159,7 @@ def test_comparison_ignores_out_of_stock_offers(monkeypatch) -> None:
             ]
         }
     )
-    monkeypatch.setitem(PRODUCTS, product.id, product)
+    database.upsert_product(product, replace_offers=True)
 
     response = client.post(
         "/api/compare",
@@ -169,8 +173,10 @@ def test_comparison_ignores_out_of_stock_offers(monkeypatch) -> None:
     assert Decimal(str(item["price_spread"])) == Decimal("50")
 
 
-def test_comparison_returns_conflict_when_product_is_out_of_stock(monkeypatch) -> None:
-    product = PRODUCTS["watch-01"].model_copy(
+def test_comparison_returns_conflict_when_product_is_out_of_stock() -> None:
+    original = database.get_product_by_id("watch-01")
+    assert original is not None
+    product = original.model_copy(
         update={
             "offers": [
                 PriceOffer(
@@ -188,7 +194,7 @@ def test_comparison_returns_conflict_when_product_is_out_of_stock(monkeypatch) -
             ]
         }
     )
-    monkeypatch.setitem(PRODUCTS, product.id, product)
+    database.upsert_product(product, replace_offers=True)
 
     response = client.post(
         "/api/compare",

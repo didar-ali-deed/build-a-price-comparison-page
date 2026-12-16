@@ -101,7 +101,9 @@ def compare_products(product_ids: list[str]) -> ComparisonResponse:
     potential_savings = Decimal("0")
 
     for product_id in product_ids:
-        product = PRODUCTS[product_id]
+        product = get_product_by_id(product_id)
+        if product is None:
+            raise ValueError(f"Product {product_id} was not found.")
         offers = sorted(_available_offers(product), key=lambda offer: offer.price)
         if not offers:
             raise ValueError(f"No in-stock offers are available for {product.name}.")
