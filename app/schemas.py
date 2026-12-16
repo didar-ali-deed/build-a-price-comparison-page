@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -17,6 +18,21 @@ class PriceOffer(BaseModel):
     currency: str = Field(default="PKR", pattern=r"^[A-Z]{3}$")
     stock_status: Literal["In stock", "Limited stock", "Out of stock"] = "In stock"
     product_url: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("product_url")
+    @classmethod
+    def product_url_must_be_safe_http_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme.lower() not in {"http", "https"}
+            or not parsed.netloc
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise ValueError("Product URLs must be valid HTTP or HTTPS links.")
+        return value
 
 
 class Product(BaseModel):

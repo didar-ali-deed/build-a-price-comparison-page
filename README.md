@@ -7,7 +7,9 @@ PricePilot is a small, full-stack product price comparison demo. It turns the or
 ## Features
 
 - Responsive browser interface with product search, category filters, and sorting.
-- Product detail endpoint showing offers ordered from lowest to highest price.
+- Product detail endpoint showing purchasable offers first, ordered by price, with unavailable offers clearly listed last.
+- Comparison calculations exclude out-of-stock offers and return HTTP 409 when a product has no purchasable offers.
+- Optional retailer product links are restricted to HTTP/HTTPS URLs and open safely in a new tab.
 - Compare two to four selected products in one request.
 - Lowest offer, highest offer, and per-product price spread calculations.
 - Pydantic request and response validation with useful HTTP errors.

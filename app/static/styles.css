@@ -1437,3 +1437,23 @@ a {
 .offer-list[hidden] {
   display: none;
 }
+
+
+.offer-store-link {
+  color: #267a53;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: #c4dfce;
+  text-underline-offset: 3px;
+}
+
+.offer-store-link:hover {
+  color: #145d3c;
+  text-decoration-color: currentColor;
+}
+
+.offer-store-link:focus-visible {
+  outline: 2px solid #3a9a6b;
+  outline-offset: 3px;
+  border-radius: 2px;
+}

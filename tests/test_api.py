@@ -2,6 +2,8 @@
 
 from decimal import Decimal
 
+import pytest
+from pydantic import ValidationError
 from fastapi.testclient import TestClient
 
 from app.data import PRODUCTS
@@ -154,3 +156,25 @@ def test_comparison_returns_conflict_when_product_is_out_of_stock(monkeypatch) -
 
     assert response.status_code == 409
     assert "No in-stock offers" in response.json()["detail"]
+
+
+
+def test_product_offer_rejects_unsafe_product_urls() -> None:
+    with pytest.raises(ValidationError):
+        PriceOffer(
+            id="unsafe",
+            store="Untrusted Store",
+            price=100,
+            product_url="javascript:alert(1)",
+        )
+
+
+def test_product_offer_accepts_https_product_urls() -> None:
+    offer = PriceOffer(
+        id="safe",
+        store="Trusted Store",
+        price=100,
+        product_url="https://example.com/product",
+    )
+
+    assert offer.product_url == "https://example.com/product"

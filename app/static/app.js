@@ -51,6 +51,16 @@ function formatPrice(value) {
   });
 }
 
+function safeExternalUrl(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+  } catch (error) {
+    return null;
+  }
+}
+
 function iconForCategory(category) {
   const icons = {
     Audio: "♫",
@@ -206,7 +216,13 @@ async function toggleOffers(productId, button) {
       state.detailCache.set(productId, detail);
     }
     list.innerHTML = detail.offers.map(function (offer) {
-      return '<div class="offer-row"><span>' + escapeHTML(offer.store) +
+      const externalUrl = safeExternalUrl(offer.product_url);
+      const storeName = escapeHTML(offer.store);
+      const storeMarkup = externalUrl
+        ? '<a class="offer-store-link" href="' + escapeHTML(externalUrl) +
+          '" target="_blank" rel="noopener noreferrer">' + storeName + ' ↗</a>'
+        : storeName;
+      return '<div class="offer-row"><span>' + storeMarkup +
         '<span class="stock-label">' + escapeHTML(offer.stock_status) + "</span></span>" +
         "<strong>" + formatPrice(offer.price) + "</strong></div>";
     }).join("");
