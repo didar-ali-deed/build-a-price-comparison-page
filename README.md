@@ -136,9 +136,17 @@ The test suite covers health checks and security headers, catalog search and fil
 
 ## Run with Docker
 
+Copy `.env.example` to `.env`, set a strong `PRICEPILOT_SECRET_KEY`, and configure `PRICEPILOT_ADMIN_EMAIL` before registering the administrator account.
+
+~~~bash
+docker compose up --build -d
+~~~
+
+The Compose configuration persists SQLite data in a named volume and runs the container as a non-root user. To build manually:
+
 ~~~bash
 docker build -t pricepilot .
-docker run --rm -p 8000:8000 pricepilot
+docker run --rm -p 8000:8000 -e PRICEPILOT_SECRET_KEY="$PRICEPILOT_SECRET_KEY" -v pricepilot-data:/app/data pricepilot
 ~~~
 
 Then visit http://localhost:8000.

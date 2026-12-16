@@ -26,3 +26,5 @@ jobs:
         run: ruff check app tests
       - name: Run tests
         run: pytest
+      - name: Check frontend JavaScript syntax
+        run: node --check app/static/app.js && node --check app/static/admin.js

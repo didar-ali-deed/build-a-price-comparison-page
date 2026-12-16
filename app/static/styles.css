@@ -1751,3 +1751,39 @@ a {
     padding: 18px;
   }
 }
+
+
+.price-history-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2ebe5;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #708077;
+  font-size: 9px;
+}
+
+.history-row small {
+  display: block;
+  margin-top: 3px;
+  color: #9aa69e;
+  font-size: 8px;
+}
+
+.history-row strong {
+  color: #365b43;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.card-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}

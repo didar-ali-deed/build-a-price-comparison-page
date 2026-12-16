@@ -176,25 +176,34 @@ function renderProducts(products) {
       '<div class="product-brand">' + escapeHTML(product.brand) + "</div>",
       '<h3 class="product-name">' + escapeHTML(product.name) + "</h3>",
       '<p class="product-description">' + escapeHTML(product.description) + "</p>",
-      '<div class="product-price-block"><div><div class="price-caption">LOWEST SAMPLE PRICE</div>',
+      '<div class="product-price-block"><div><div class="price-caption">' +
+        (product.is_available ? "LOWEST AVAILABLE PRICE" : "CURRENTLY UNAVAILABLE") + "</div>",
       '<div class="product-price">' + formatPrice(product.lowest_price) + "</div></div>",
       '<span class="offer-count">' + product.offer_count + " stores</span></div>",
       '<div class="card-actions">',
       '<button class="card-button" type="button" data-action="offers" data-id="' +
         escapeHTML(product.id) + '">View offers</button>',
+      '<button class="card-button" type="button" data-action="history" data-id="' +
+        escapeHTML(product.id) + '">Price history</button>',
       '<button class="card-button" type="button" data-action="wishlist" data-id="' +
         escapeHTML(product.id) + '">' + (state.wishlist.has(product.id) ? "♥ Saved" : "♡ Save") + "</button>",
       '<button class="card-button" type="button" data-action="alert" data-id="' +
         escapeHTML(product.id) + '">Price alert</button>',
       '<button class="card-button primary' + (selected ? " selected" : "") +
         '" type="button" data-action="select" data-id="' + escapeHTML(product.id) + '">' +
-        (selected ? "✓ Added" : "+ Compare") + "</button>",
+        (product.is_available ? (selected ? "✓ Added" : "+ Compare") : "Unavailable") +
+        "</button>",
       "</div>",
       '<div class="offer-list" data-offer-list="' + escapeHTML(product.id) + '" hidden></div>',
+      '<div class="price-history-list" data-history-list="' + escapeHTML(product.id) + '" hidden></div>',
       "</article>"
     ].join("");
   }).join("");
 
+  elements.grid.querySelectorAll('[data-action="select"]').forEach(function (button) {
+    const product = products.find(function (item) { return item.id === button.dataset.id; });
+    button.disabled = !product || !product.is_available;
+  });
   elements.count.textContent = String(state.total);
   renderPagination();
   elements.empty.hidden = products.length !== 0;
@@ -300,6 +309,38 @@ async function toggleOffers(productId, button) {
   } catch (error) {
     showToast(error.message);
     button.textContent = "View offers";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function togglePriceHistory(productId, button) {
+  const list = document.querySelector('[data-history-list="' + CSS.escape(productId) + '"]');
+  if (!list) return;
+  if (!list.hidden) {
+    list.hidden = true;
+    button.textContent = "Price history";
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Loading…";
+  try {
+    const history = await requestJSON(
+      "/api/products/" + encodeURIComponent(productId) + "/price-history"
+    );
+    list.innerHTML = history.length
+      ? history.slice().reverse().map(function (point) {
+        return '<div class="history-row"><span>' + escapeHTML(point.store) +
+          '<small>' + new Date(point.recorded_at).toLocaleString() + "</small></span>" +
+          "<strong>" + escapeHTML(point.currency) + " " +
+          formatPrice(point.price) + "</strong></div>";
+      }).join("")
+      : '<p class="account-empty">No price observations have been recorded yet.</p>';
+    list.hidden = false;
+    button.textContent = "Hide history";
+  } catch (error) {
+    showToast(error.message);
+    button.textContent = "Price history";
   } finally {
     button.disabled = false;
   }
@@ -583,6 +624,8 @@ elements.grid.addEventListener("click", function (event) {
     toggleWishlist(productId);
   } else if (button.dataset.action === "alert") {
     openPriceAlert(productId);
+  } else if (button.dataset.action === "history") {
+    togglePriceHistory(productId, button);
   }
 });
 
