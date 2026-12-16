@@ -115,3 +115,73 @@ class PriceHistoryPoint(BaseModel):
     price: Decimal
     currency: str
     recorded_at: datetime
+
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if "@" not in normalized or "." not in normalized.rsplit("@", 1)[-1]:
+            raise ValueError("Enter a valid email address.")
+        return normalized
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class UserPublic(BaseModel):
+    id: int
+    email: str
+    created_at: datetime
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserPublic
+
+
+class WishlistItem(BaseModel):
+    product: ProductSummary
+    saved_at: datetime
+
+
+class WishlistResponse(BaseModel):
+    items: list[WishlistItem]
+
+
+class PriceAlertCreate(BaseModel):
+    product_id: str = Field(min_length=1, max_length=40)
+    target_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    currency: str = Field(default="PKR", pattern=r"^[A-Z]{3}$")
+
+
+class PriceAlertResponse(BaseModel):
+    id: int
+    product_id: str
+    product_name: str
+    target_price: Decimal
+    currency: str
+    is_active: bool
+    triggered_at: datetime | None
+    created_at: datetime
+
+
+class NotificationResponse(BaseModel):
+    id: int
+    alert_id: int | None
+    message: str
+    created_at: datetime
+    read_at: datetime | None

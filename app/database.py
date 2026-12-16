@@ -62,6 +62,45 @@ def _create_schema(connection: sqlite3.Connection) -> None:
             ON offers(product_id);
         CREATE INDEX IF NOT EXISTS idx_price_history_offer_recorded
             ON price_history(offer_id, recorded_at);
+
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash TEXT NOT NULL,
+            password_salt TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS wishlist_items (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, product_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS price_alerts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            target_price TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            triggered_at TEXT,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            alert_id INTEGER REFERENCES price_alerts(id) ON DELETE SET NULL,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            read_at TEXT
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_wishlist_user ON wishlist_items(user_id);
+        CREATE INDEX IF NOT EXISTS idx_alerts_user_active ON price_alerts(user_id, is_active);
+        CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at);
         """
     )
 
@@ -130,6 +169,57 @@ def _save_product(
                 VALUES (?, ?, ?, ?)
                 """,
                 (offer.id, str(offer.price), offer.currency, now),
+            )
+
+    _evaluate_price_alerts(connection, product.id)
+
+
+def _evaluate_price_alerts(connection: sqlite3.Connection, product_id: str) -> None:
+    """Trigger active alerts when an available offer reaches the target price."""
+    best_prices = connection.execute(
+        """
+        SELECT currency, MIN(CAST(price AS NUMERIC)) AS best_price
+        FROM offers
+        WHERE product_id = ? AND stock_status != 'Out of stock'
+        GROUP BY currency
+        """,
+        (product_id,),
+    ).fetchall()
+    prices_by_currency = {row["currency"]: row["best_price"] for row in best_prices}
+    if not prices_by_currency:
+        return
+
+    alerts = connection.execute(
+        """
+        SELECT id, user_id, target_price, currency
+        FROM price_alerts
+        WHERE product_id = ? AND is_active = 1 AND triggered_at IS NULL
+        """,
+        (product_id,),
+    ).fetchall()
+    now = datetime.now(timezone.utc).isoformat()
+    for alert in alerts:
+        current_price = prices_by_currency.get(alert["currency"])
+        if current_price is not None and float(current_price) <= float(alert["target_price"]):
+            connection.execute(
+                """
+                UPDATE price_alerts
+                SET is_active = 0, triggered_at = ?
+                WHERE id = ?
+                """,
+                (now, alert["id"]),
+            )
+            connection.execute(
+                """
+                INSERT INTO notifications (user_id, alert_id, message, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    alert["user_id"],
+                    alert["id"],
+                    f"Your price target was reached for product {product_id}.",
+                    now,
+                ),
             )
 
 
@@ -233,5 +323,185 @@ def get_product_price_history(product_id: str) -> list[dict[str, str]]:
             (product_id,),
         ).fetchall()
         return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+
+def create_user(email: str, password_hash: str, password_salt: str) -> dict[str, str] | None:
+    connection = _connect()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        cursor = connection.execute(
+            """
+            INSERT INTO users (email, password_hash, password_salt, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (email.lower(), password_hash, password_salt, now),
+        )
+        connection.commit()
+        return get_user_by_id(cursor.lastrowid)
+    except sqlite3.IntegrityError:
+        connection.rollback()
+        return None
+    finally:
+        connection.close()
+
+
+def get_user_by_email(email: str) -> dict[str, str] | None:
+    connection = _connect()
+    try:
+        row = connection.execute(
+            "SELECT * FROM users WHERE email = ? COLLATE NOCASE",
+            (email,),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def get_user_by_id(user_id: int) -> dict[str, str] | None:
+    connection = _connect()
+    try:
+        row = connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def add_wishlist_item(user_id: int, product_id: str) -> bool:
+    connection = _connect()
+    try:
+        cursor = connection.execute(
+            """
+            INSERT OR IGNORE INTO wishlist_items (user_id, product_id, created_at)
+            VALUES (?, ?, ?)
+            """,
+            (user_id, product_id, datetime.now(timezone.utc).isoformat()),
+        )
+        connection.commit()
+        return cursor.rowcount > 0
+    finally:
+        connection.close()
+
+
+def remove_wishlist_item(user_id: int, product_id: str) -> bool:
+    connection = _connect()
+    try:
+        cursor = connection.execute(
+            "DELETE FROM wishlist_items WHERE user_id = ? AND product_id = ?",
+            (user_id, product_id),
+        )
+        connection.commit()
+        return cursor.rowcount > 0
+    finally:
+        connection.close()
+
+
+def get_wishlist_records(user_id: int) -> list[dict[str, str]]:
+    connection = _connect()
+    try:
+        rows = connection.execute(
+            """
+            SELECT product_id, created_at
+            FROM wishlist_items
+            WHERE user_id = ?
+            ORDER BY created_at DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def create_price_alert(
+    user_id: int,
+    product_id: str,
+    target_price: str,
+    currency: str,
+) -> dict[str, str | int | None]:
+    connection = _connect()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        cursor = connection.execute(
+            """
+            INSERT INTO price_alerts (user_id, product_id, target_price, currency, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (user_id, product_id, target_price, currency, now),
+        )
+        alert_id = cursor.lastrowid
+        _evaluate_price_alerts(connection, product_id)
+        connection.commit()
+        row = connection.execute(
+            "SELECT * FROM price_alerts WHERE id = ?",
+            (alert_id,),
+        ).fetchone()
+        return dict(row)
+    finally:
+        connection.close()
+
+
+def get_price_alerts(user_id: int) -> list[dict[str, str | int | None]]:
+    connection = _connect()
+    try:
+        rows = connection.execute(
+            """
+            SELECT a.*, p.name AS product_name
+            FROM price_alerts AS a
+            JOIN products AS p ON p.id = a.product_id
+            WHERE a.user_id = ?
+            ORDER BY a.created_at DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def delete_price_alert(user_id: int, alert_id: int) -> bool:
+    connection = _connect()
+    try:
+        cursor = connection.execute(
+            "DELETE FROM price_alerts WHERE id = ? AND user_id = ?",
+            (alert_id, user_id),
+        )
+        connection.commit()
+        return cursor.rowcount > 0
+    finally:
+        connection.close()
+
+
+def get_user_notifications(user_id: int) -> list[dict[str, str | int | None]]:
+    connection = _connect()
+    try:
+        rows = connection.execute(
+            """
+            SELECT * FROM notifications
+            WHERE user_id = ?
+            ORDER BY created_at DESC
+            LIMIT 100
+            """,
+            (user_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def mark_notification_read(user_id: int, notification_id: int) -> bool:
+    connection = _connect()
+    try:
+        cursor = connection.execute(
+            """
+            UPDATE notifications SET read_at = ?
+            WHERE id = ? AND user_id = ? AND read_at IS NULL
+            """,
+            (datetime.now(timezone.utc).isoformat(), notification_id, user_id),
+        )
+        connection.commit()
+        return cursor.rowcount > 0
     finally:
         connection.close()

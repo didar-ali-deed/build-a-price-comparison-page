@@ -8,7 +8,9 @@ PricePilot is a small, full-stack product price comparison demo. It turns the or
 
 - Responsive browser interface with product search, category filters, and sorting.
 - Product detail endpoint showing purchasable offers first, ordered by price, with unavailable offers clearly listed last.
-- SQLite-backed product and retailer-offer storage, automatically initialized and seeded on first run.
+- SQLite-backed product, retailer-offer, user, wishlist, price-alert, and notification storage, automatically initialized and seeded on first run.
+- User registration and login with PBKDF2 password hashing and signed, expiring bearer tokens.
+- Authenticated wishlists and target-price alerts with in-app notifications when an available offer meets the target.
 - Historical price observations recorded when a retailer offer's price changes, available at /api/products/{product_id}/price-history.
 - Comparison calculations exclude out-of-stock offers and return HTTP 409 when a product has no purchasable offers.
 - Optional retailer product links are restricted to HTTP/HTTPS URLs and open safely in a new tab.
@@ -135,7 +137,7 @@ Then visit http://localhost:8000.
 
 ## Data and production scope
 
-The bundled catalog remains illustrative sample data, but it is now persisted in a local SQLite database at data/pricepilot.sqlite3. The database is created and seeded automatically on first startup. Set PRICEPILOT_DB_PATH to choose another SQLite file. Price-history rows are recorded when an offer is first inserted or its price/currency changes. The application still does not fetch live retailer prices, so it is **not a live shopping comparison service**.
+The bundled catalog remains illustrative sample data, but it is now persisted in a local SQLite database at data/pricepilot.sqlite3. The database is created and seeded automatically on first startup. Set PRICEPILOT_DB_PATH to choose another SQLite file. Set PRICEPILOT_SECRET_KEY to a long, random secret before deploying; the built-in fallback is for local development only. Price-history rows are recorded when an offer is first inserted or its price/currency changes. Price alerts are evaluated when stored offer prices are inserted or updated and create in-app notifications; email delivery is not configured. The application still does not fetch live retailer prices, so it is **not a live shopping comparison service**.
 
 A production extension could add a persistent database, scheduled ingestion from retailer-approved APIs or feeds, source attribution and price timestamps, currency conversion, user watchlists, and monitoring. Any real retailer integration should follow that provider's terms and published API limits. Until those integrations exist, the UI and API explicitly identify the catalog as sample data.
 

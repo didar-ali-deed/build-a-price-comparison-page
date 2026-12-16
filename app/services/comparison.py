@@ -153,3 +153,15 @@ def compare_products(product_ids: list[str]) -> ComparisonResponse:
 def get_price_history(product_id: str) -> list[dict[str, str]]:
     """Return recorded retailer price observations for a product."""
     return get_product_price_history(product_id)
+
+
+
+def get_wishlist(user_id: int) -> list[dict]:
+    from app.database import get_wishlist_records
+
+    items = []
+    for record in get_wishlist_records(user_id):
+        product = get_product_by_id(record["product_id"])
+        if product is not None:
+            items.append({"product": _summary(product), "saved_at": record["created_at"]})
+    return items

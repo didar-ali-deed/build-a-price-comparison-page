@@ -4,13 +4,16 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.data import DATA_NOTICE
+from app import database
 from app.database import initialize_database
+from app.security import create_access_token, hash_password, verify_access_token, verify_password
 from app.schemas import (
     CatalogResponse,
     ComparisonRequest,
@@ -18,6 +21,14 @@ from app.schemas import (
     HealthResponse,
     ProductDetailResponse,
     PriceHistoryPoint,
+    RegisterRequest,
+    LoginRequest,
+    AuthResponse,
+    UserPublic,
+    WishlistResponse,
+    PriceAlertCreate,
+    PriceAlertResponse,
+    NotificationResponse,
 )
 from app.services.comparison import (
     compare_products,
@@ -26,6 +37,7 @@ from app.services.comparison import (
     get_product_detail,
     get_price_history,
     list_products,
+    get_wishlist,
 )
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -45,6 +57,136 @@ app = FastAPI(
     license_info={"name": "MIT"},
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    user_id = verify_access_token(credentials.credentials)
+    user = database.get_user_by_id(user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+
+@app.post("/api/auth/register", response_model=AuthResponse, status_code=201, tags=["Authentication"])
+def register(request: RegisterRequest) -> AuthResponse:
+    salt, password_hash = hash_password(request.password)
+    user = database.create_user(request.email, password_hash, salt)
+    if user is None:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    return AuthResponse(
+        access_token=create_access_token(user["id"]),
+        user=UserPublic(**user),
+    )
+
+
+@app.post("/api/auth/login", response_model=AuthResponse, tags=["Authentication"])
+def login(request: LoginRequest) -> AuthResponse:
+    user = database.get_user_by_email(request.email)
+    if user is None or not verify_password(
+        request.password,
+        user["password_salt"],
+        user["password_hash"],
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return AuthResponse(
+        access_token=create_access_token(user["id"]),
+        user=UserPublic(**user),
+    )
+
+
+@app.get("/api/auth/me", response_model=UserPublic, tags=["Authentication"])
+def who_am_i(user: dict = Depends(current_user)) -> UserPublic:
+    return UserPublic(**user)
+
+
+@app.get("/api/wishlist", response_model=WishlistResponse, tags=["Wishlist"])
+def read_wishlist(user: dict = Depends(current_user)) -> WishlistResponse:
+    return WishlistResponse(items=get_wishlist(user["id"]))
+
+
+@app.post("/api/wishlist/{product_id}", status_code=201, tags=["Wishlist"])
+def save_wishlist_product(
+    product_id: str,
+    user: dict = Depends(current_user),
+) -> dict[str, bool]:
+    if get_product(product_id) is None:
+        raise HTTPException(status_code=404, detail="Product not found.")
+    created = database.add_wishlist_item(user["id"], product_id)
+    return {"saved": True, "created": created}
+
+
+@app.delete("/api/wishlist/{product_id}", status_code=204, tags=["Wishlist"])
+def remove_wishlist_product(product_id: str, user: dict = Depends(current_user)) -> None:
+    if not database.remove_wishlist_item(user["id"], product_id):
+        raise HTTPException(status_code=404, detail="Wishlist item not found.")
+
+
+@app.post("/api/alerts", response_model=PriceAlertResponse, status_code=201, tags=["Price alerts"])
+def create_alert(
+    request: PriceAlertCreate,
+    user: dict = Depends(current_user),
+) -> PriceAlertResponse:
+    product = get_product(request.product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail="Product not found.")
+    alert = database.create_price_alert(
+        user["id"],
+        request.product_id,
+        str(request.target_price),
+        request.currency,
+    )
+    return PriceAlertResponse(**alert, product_name=product.name)
+
+
+@app.get("/api/alerts", response_model=list[PriceAlertResponse], tags=["Price alerts"])
+def read_alerts(user: dict = Depends(current_user)) -> list[PriceAlertResponse]:
+    return [PriceAlertResponse(**alert) for alert in database.get_price_alerts(user["id"])]
+
+
+@app.delete("/api/alerts/{alert_id}", status_code=204, tags=["Price alerts"])
+def remove_alert(alert_id: int, user: dict = Depends(current_user)) -> None:
+    if not database.delete_price_alert(user["id"], alert_id):
+        raise HTTPException(status_code=404, detail="Price alert not found.")
+
+
+@app.get("/api/notifications", response_model=list[NotificationResponse], tags=["Notifications"])
+def read_notifications(user: dict = Depends(current_user)) -> list[NotificationResponse]:
+    return [
+        NotificationResponse(**notification)
+        for notification in database.get_user_notifications(user["id"])
+    ]
+
+
+@app.post(
+    "/api/notifications/{notification_id}/read",
+    response_model=dict[str, bool],
+    tags=["Notifications"],
+)
+def read_notification(
+    notification_id: int,
+    user: dict = Depends(current_user),
+) -> dict[str, bool]:
+    if not database.mark_notification_read(user["id"], notification_id):
+        raise HTTPException(status_code=404, detail="Unread notification not found.")
+    return {"read": True}
 
 
 @app.get("/", include_in_schema=False)

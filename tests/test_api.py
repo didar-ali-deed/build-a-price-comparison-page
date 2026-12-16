@@ -294,3 +294,100 @@ def test_catalog_rejects_invalid_price_range() -> None:
     )
 
     assert response.status_code == 422
+
+
+
+def register_test_user(email: str = "shopper@example.com") -> tuple[str, int]:
+    response = client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "correct-horse-battery"},
+    )
+    assert response.status_code == 201
+    payload = response.json()
+    return payload["access_token"], payload["user"]["id"]
+
+
+def test_auth_register_login_and_me() -> None:
+    token, user_id = register_test_user()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    me = client.get("/api/auth/me", headers=headers)
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "SHOPPER@example.com", "password": "correct-horse-battery"},
+    )
+
+    assert me.status_code == 200
+    assert me.json()["id"] == user_id
+    assert login.status_code == 200
+    assert login.json()["user"]["email"] == "shopper@example.com"
+
+
+def test_auth_rejects_duplicate_email_and_invalid_password() -> None:
+    register_test_user()
+    duplicate = client.post(
+        "/api/auth/register",
+        json={"email": "shopper@example.com", "password": "correct-horse-battery"},
+    )
+    invalid = client.post(
+        "/api/auth/login",
+        json={"email": "shopper@example.com", "password": "wrong-password"},
+    )
+
+    assert duplicate.status_code == 409
+    assert invalid.status_code == 401
+
+
+def test_private_endpoints_require_authentication() -> None:
+    assert client.get("/api/wishlist").status_code == 401
+    assert client.get("/api/alerts").status_code == 401
+
+
+def test_user_can_add_list_and_remove_wishlist_items() -> None:
+    token, _ = register_test_user()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    added = client.post("/api/wishlist/watch-01", headers=headers)
+    listed = client.get("/api/wishlist", headers=headers)
+    removed = client.delete("/api/wishlist/watch-01", headers=headers)
+    after_removal = client.get("/api/wishlist", headers=headers)
+
+    assert added.status_code == 201
+    assert listed.json()["items"][0]["product"]["id"] == "watch-01"
+    assert removed.status_code == 204
+    assert after_removal.json()["items"] == []
+
+
+def test_price_alert_triggers_in_app_notification_when_target_is_met() -> None:
+    token, _ = register_test_user()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post(
+        "/api/alerts",
+        headers=headers,
+        json={"product_id": "watch-01", "target_price": "99999", "currency": "PKR"},
+    )
+    alerts = client.get("/api/alerts", headers=headers)
+    notifications = client.get("/api/notifications", headers=headers)
+
+    assert created.status_code == 201
+    assert created.json()["is_active"] is False
+    assert created.json()["triggered_at"] is not None
+    assert alerts.json()[0]["id"] == created.json()["id"]
+    assert len(notifications.json()) == 1
+    assert "target was reached" in notifications.json()[0]["message"]
+
+
+def test_price_alert_remains_active_when_target_is_not_met() -> None:
+    token, _ = register_test_user()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post(
+        "/api/alerts",
+        headers=headers,
+        json={"product_id": "watch-01", "target_price": "1", "currency": "PKR"},
+    )
+
+    assert created.status_code == 201
+    assert created.json()["is_active"] is True
+    assert created.json()["triggered_at"] is None
