@@ -257,3 +257,40 @@ def test_sqlite_product_updates_persist_across_connections() -> None:
 
     assert reloaded is not None
     assert reloaded.name == "Updated Smart Watch"
+
+
+
+def test_catalog_filters_by_brand_and_price_range() -> None:
+    response = client.get(
+        "/api/products",
+        params={"brand": "SonicWave", "min_price": "6000", "max_price": "13000"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 2
+    assert all(item["brand"] == "SonicWave" for item in payload["items"])
+    assert all(6000 <= float(item["lowest_price"]) <= 13000 for item in payload["items"])
+
+
+def test_catalog_supports_offset_pagination() -> None:
+    first_page = client.get("/api/products", params={"limit": 3, "offset": 0})
+    second_page = client.get("/api/products", params={"limit": 3, "offset": 3})
+
+    assert first_page.status_code == 200
+    assert second_page.status_code == 200
+    assert first_page.json()["total"] == second_page.json()["total"]
+    assert len(first_page.json()["items"]) == 3
+    assert len(second_page.json()["items"]) == 3
+    assert {
+        item["id"] for item in first_page.json()["items"]
+    }.isdisjoint({item["id"] for item in second_page.json()["items"]})
+
+
+def test_catalog_rejects_invalid_price_range() -> None:
+    response = client.get(
+        "/api/products",
+        params={"min_price": "10000", "max_price": "5000"},
+    )
+
+    assert response.status_code == 422

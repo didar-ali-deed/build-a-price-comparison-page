@@ -100,10 +100,10 @@ Open the application at http://127.0.0.1:8000.
 ### List and search products
 
 ~~~http
-GET /api/products?q=wireless&category=Audio&sort_by=price_asc&limit=20
+GET /api/products?q=wireless&category=Audio&brand=SonicWave&min_price=5000&max_price=15000&sort_by=price_asc&limit=12&offset=0
 ~~~
 
-Supported sort values are price_asc, price_desc, and name_asc.
+Supported filters include q, category, brand, min_price, and max_price. Pagination uses limit and offset. Supported sort values are price_asc, price_desc, and name_asc.
 
 ### Compare products
 

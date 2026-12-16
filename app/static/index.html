@@ -102,9 +102,23 @@
         <div id="categoryFilters" class="category-filters" aria-label="Filter by category"></div>
         <span class="filter-hint">Select up to 4 products to compare</span>
       </div>
+      <div class="advanced-filters" aria-label="Advanced product filters">
+        <label>Brand
+          <select id="brandSelect" aria-label="Filter by brand">
+            <option value="">All brands</option>
+          </select>
+        </label>
+        <label>Minimum price
+          <input id="minPriceInput" type="number" min="0" step="1" placeholder="No minimum">
+        </label>
+        <label>Maximum price
+          <input id="maxPriceInput" type="number" min="0" step="1" placeholder="No maximum">
+        </label>
+      </div>
 
       <div id="catalogStatus" class="status-message" role="status" aria-live="polite">Loading products…</div>
       <div id="productGrid" class="product-grid"></div>
+      <nav id="pagination" class="pagination" aria-label="Catalog pagination"></nav>
       <div id="emptyState" class="empty-state" hidden>
         <div class="empty-icon">⌕</div>
         <h3>No products found</h3>

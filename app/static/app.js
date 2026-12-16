@@ -3,6 +3,12 @@
 const state = {
   query: "",
   category: "All",
+  brand: "",
+  minPrice: "",
+  maxPrice: "",
+  page: 0,
+  pageSize: 12,
+  total: 0,
   sortBy: "price_asc",
   products: [],
   productCache: new Map(),
@@ -16,6 +22,10 @@ const elements = {
   search: document.getElementById("searchInput"),
   sort: document.getElementById("sortSelect"),
   categories: document.getElementById("categoryFilters"),
+  brand: document.getElementById("brandSelect"),
+  minPrice: document.getElementById("minPriceInput"),
+  maxPrice: document.getElementById("maxPriceInput"),
+  pagination: document.getElementById("pagination"),
   grid: document.getElementById("productGrid"),
   count: document.getElementById("resultsCount"),
   status: document.getElementById("catalogStatus"),
@@ -104,6 +114,30 @@ function renderCategories(categories) {
   }).join("");
 }
 
+function renderBrands(brands) {
+  const options = ['<option value="">All brands</option>'].concat(
+    brands.map(function (brand) {
+      return '<option value="' + escapeHTML(brand) + '">' + escapeHTML(brand) + "</option>";
+    })
+  );
+  elements.brand.innerHTML = options.join("");
+  elements.brand.value = state.brand;
+}
+
+function renderPagination() {
+  const pages = Math.ceil(state.total / state.pageSize);
+  if (pages <= 1) {
+    elements.pagination.innerHTML = "";
+    return;
+  }
+  elements.pagination.innerHTML =
+    '<button type="button" data-page="' + Math.max(0, state.page - 1) +
+    '"' + (state.page === 0 ? " disabled" : "") + '>← Previous</button>' +
+    '<span>Page ' + (state.page + 1) + " of " + pages + "</span>" +
+    '<button type="button" data-page="' + Math.min(pages - 1, state.page + 1) +
+    '"' + (state.page >= pages - 1 ? " disabled" : "") + '>Next →</button>';
+}
+
 function renderProducts(products) {
   elements.grid.innerHTML = products.map(function (product) {
     const selected = state.selected.has(product.id);
@@ -134,7 +168,8 @@ function renderProducts(products) {
     ].join("");
   }).join("");
 
-  elements.count.textContent = String(products.length);
+  elements.count.textContent = String(state.total);
+  renderPagination();
   elements.empty.hidden = products.length !== 0;
   elements.grid.hidden = products.length === 0;
 }
@@ -170,7 +205,12 @@ async function loadProducts() {
   const params = new URLSearchParams();
   if (state.query.trim()) params.set("q", state.query.trim());
   if (state.category !== "All") params.set("category", state.category);
+  if (state.brand) params.set("brand", state.brand);
+  if (state.minPrice !== "") params.set("min_price", state.minPrice);
+  if (state.maxPrice !== "") params.set("max_price", state.maxPrice);
   params.set("sort_by", state.sortBy);
+  params.set("limit", String(state.pageSize));
+  params.set("offset", String(state.page * state.pageSize));
 
   try {
     const payload = await requestJSON("/api/products?" + params.toString(), {
@@ -178,6 +218,8 @@ async function loadProducts() {
     });
     if (controller.signal.aborted) return;
     state.products = payload.items;
+    state.total = payload.total;
+    renderBrands(payload.brands);
     payload.items.forEach(function (product) {
       state.productCache.set(product.id, product);
     });
@@ -310,12 +352,14 @@ async function compareSelected() {
 let searchDebounce = null;
 elements.search.addEventListener("input", function (event) {
   state.query = event.target.value;
+  state.page = 0;
   window.clearTimeout(searchDebounce);
   searchDebounce = window.setTimeout(loadProducts, 220);
 });
 
 elements.sort.addEventListener("change", function (event) {
   state.sortBy = event.target.value;
+  state.page = 0;
   loadProducts();
 });
 
@@ -323,6 +367,7 @@ elements.categories.addEventListener("click", function (event) {
   const button = event.target.closest("[data-category]");
   if (!button) return;
   state.category = button.dataset.category;
+  state.page = 0;
   loadProducts();
 });
 
@@ -351,6 +396,28 @@ document.getElementById("clearSelection").addEventListener("click", function () 
   updateTray();
 });
 
+elements.brand.addEventListener("change", function (event) {
+  state.brand = event.target.value;
+  state.page = 0;
+  loadProducts();
+});
+
+[ elements.minPrice, elements.maxPrice ].forEach(function (input) {
+  input.addEventListener("change", function () {
+    state.minPrice = elements.minPrice.value;
+    state.maxPrice = elements.maxPrice.value;
+    state.page = 0;
+    loadProducts();
+  });
+});
+
+elements.pagination.addEventListener("click", function (event) {
+  const button = event.target.closest("button[data-page]");
+  if (!button || button.disabled) return;
+  state.page = Number(button.dataset.page);
+  loadProducts();
+});
+
 elements.compareButton.addEventListener("click", compareSelected);
 
 document.getElementById("closeComparison").addEventListener("click", function () {
@@ -361,8 +428,15 @@ document.getElementById("closeComparison").addEventListener("click", function ()
 document.getElementById("resetFilters").addEventListener("click", function () {
   state.query = "";
   state.category = "All";
+  state.brand = "";
+  state.minPrice = "";
+  state.maxPrice = "";
+  state.page = 0;
   state.sortBy = "price_asc";
   elements.search.value = "";
+  elements.brand.value = "";
+  elements.minPrice.value = "";
+  elements.maxPrice.value = "";
   elements.sort.value = state.sortBy;
   loadProducts();
 });

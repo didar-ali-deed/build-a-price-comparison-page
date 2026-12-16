@@ -1457,3 +1457,78 @@ a {
   outline-offset: 3px;
   border-radius: 2px;
 }
+
+
+.advanced-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: -7px 0 20px;
+}
+
+.advanced-filters label {
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  border: 1px solid #e4ebe6;
+  border-radius: 7px;
+  color: #849188;
+  background: #fff;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.advanced-filters select,
+.advanced-filters input {
+  width: 100%;
+  min-width: 75px;
+  height: 39px;
+  border: 0;
+  outline: 0;
+  color: #405047;
+  background: transparent;
+  font: inherit;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 26px;
+  color: #78867d;
+  font-size: 10px;
+}
+
+.pagination:empty {
+  display: none;
+}
+
+.pagination button {
+  padding: 9px 13px;
+  border: 1px solid #e1eae4;
+  border-radius: 6px;
+  color: #416b54;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pagination button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .advanced-filters {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .advanced-filters label {
+    width: 100%;
+  }
+}

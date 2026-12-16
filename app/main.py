@@ -1,5 +1,6 @@
 """HTTP API and web entry point for the price comparison demo."""
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -69,10 +70,25 @@ def products(
         description="Search name, brand, or category",
     ),
     category: str | None = Query(default=None, max_length=60),
+    brand: str | None = Query(default=None, max_length=80),
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
     sort_by: Literal["price_asc", "price_desc", "name_asc"] = "price_asc",
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=12, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> CatalogResponse:
-    return list_products(query=q, category=category, sort_by=sort_by, limit=limit)
+    if min_price is not None and max_price is not None and min_price > max_price:
+        raise HTTPException(status_code=422, detail="min_price cannot exceed max_price.")
+    return list_products(
+        query=q,
+        category=category,
+        brand=brand,
+        min_price=min_price,
+        max_price=max_price,
+        sort_by=sort_by,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @app.get(

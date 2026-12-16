@@ -44,9 +44,14 @@ def list_products(
     query: str | None = None,
     category: str | None = None,
     sort_by: str = "price_asc",
-    limit: int = 50,
+    limit: int = 12,
+    offset: int = 0,
+    brand: str | None = None,
+    min_price: Decimal | None = None,
+    max_price: Decimal | None = None,
 ) -> CatalogResponse:
-    products = get_products()
+    all_products = get_products()
+    products = list(all_products)
     if query:
         needle = query.casefold().strip()
         products = [
@@ -61,6 +66,18 @@ def list_products(
         products = [
             product for product in products if product.category.casefold() == category.casefold()
         ]
+    if brand:
+        products = [
+            product for product in products if product.brand.casefold() == brand.casefold()
+        ]
+    if min_price is not None:
+        products = [
+            product for product in products if _summary(product).lowest_price >= min_price
+        ]
+    if max_price is not None:
+        products = [
+            product for product in products if _summary(product).lowest_price <= max_price
+        ]
 
     if sort_by == "price_desc":
         products.sort(key=lambda product: _summary(product).lowest_price, reverse=True)
@@ -69,11 +86,13 @@ def list_products(
     else:
         products.sort(key=lambda product: _summary(product).lowest_price)
 
-    items = [_summary(product) for product in products[:limit]]
+    total = len(products)
+    items = [_summary(product) for product in products[offset : offset + limit]]
     return CatalogResponse(
         items=items,
-        total=len(products),
-        categories=get_categories(),
+        total=total,
+        categories=sorted({product.category for product in all_products}),
+        brands=sorted({product.brand for product in all_products}, key=str.casefold),
         data_notice=DATA_NOTICE,
     )
 

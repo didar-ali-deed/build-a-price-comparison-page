@@ -65,6 +65,7 @@ class CatalogResponse(BaseModel):
     items: list[ProductSummary]
     total: int
     categories: list[str]
+    brands: list[str]
     data_notice: str
 
 
