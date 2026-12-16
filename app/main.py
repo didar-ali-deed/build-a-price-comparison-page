@@ -81,7 +81,12 @@ def current_user(
     return user
 
 
-@app.post("/api/auth/register", response_model=AuthResponse, status_code=201, tags=["Authentication"])
+@app.post(
+    "/api/auth/register",
+    response_model=AuthResponse,
+    status_code=201,
+    tags=["Authentication"],
+)
 def register(request: RegisterRequest) -> AuthResponse:
     salt, password_hash = hash_password(request.password)
     user = database.create_user(request.email, password_hash, salt)
