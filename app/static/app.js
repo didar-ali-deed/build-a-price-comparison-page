@@ -557,7 +557,6 @@ elements.sort.addEventListener("change", function (event) {
   state.sortBy = event.target.value;
   state.page = 0;
   loadProducts();
-syncAccount();
 });
 
 elements.categories.addEventListener("click", function (event) {
@@ -725,3 +724,4 @@ document.addEventListener("keydown", function (event) {
 });
 
 loadProducts();
+syncAccount();
