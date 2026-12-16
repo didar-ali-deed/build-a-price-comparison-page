@@ -27,9 +27,13 @@
     <nav class="main-nav" aria-label="Main navigation">
       <a class="active" href="#catalog">Explore products</a>
       <a href="#how-it-works">How it works</a>
+      <a id="adminLink" class="api-link" href="/admin" hidden>Admin <span aria-hidden="true">↗</span></a>
       <a class="api-link" href="/docs" target="_blank" rel="noreferrer">API docs <span aria-hidden="true">↗</span></a>
     </nav>
-    <a class="header-cta" href="#catalog">Start comparing <span aria-hidden="true">→</span></a>
+    <div class="header-actions">
+      <button id="accountButton" class="account-button" type="button">Sign in</button>
+      <a class="header-cta" href="#catalog">Start comparing <span aria-hidden="true">→</span></a>
+    </div>
   </header>
 
   <main>
@@ -102,9 +106,23 @@
         <div id="categoryFilters" class="category-filters" aria-label="Filter by category"></div>
         <span class="filter-hint">Select up to 4 products to compare</span>
       </div>
+      <div class="advanced-filters" aria-label="Advanced product filters">
+        <label>Brand
+          <select id="brandSelect" aria-label="Filter by brand">
+            <option value="">All brands</option>
+          </select>
+        </label>
+        <label>Minimum price
+          <input id="minPriceInput" type="number" min="0" step="1" placeholder="No minimum">
+        </label>
+        <label>Maximum price
+          <input id="maxPriceInput" type="number" min="0" step="1" placeholder="No maximum">
+        </label>
+      </div>
 
       <div id="catalogStatus" class="status-message" role="status" aria-live="polite">Loading products…</div>
       <div id="productGrid" class="product-grid"></div>
+      <nav id="pagination" class="pagination" aria-label="Catalog pagination"></nav>
       <div id="emptyState" class="empty-state" hidden>
         <div class="empty-icon">⌕</div>
         <h3>No products found</h3>
@@ -156,6 +174,52 @@
     <span>Built with FastAPI · Product comparison demo</span>
     <a href="/docs" target="_blank" rel="noreferrer">Explore the API ↗</a>
   </footer>
+
+  <dialog id="accountDialog" class="app-dialog">
+    <div class="dialog-heading">
+      <div><span class="eyebrow">YOUR PRICEPILOT ACCOUNT</span><h2>Shopping, saved.</h2></div>
+      <button class="dialog-close" type="button" data-close-dialog="accountDialog" aria-label="Close">×</button>
+    </div>
+    <div id="authForms">
+      <form id="loginForm" class="dialog-form">
+        <h3>Sign in</h3>
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="dialog-submit" type="submit">Sign in</button>
+        <p>New here? <button id="showRegister" class="inline-action" type="button">Create an account</button></p>
+      </form>
+      <form id="registerForm" class="dialog-form" hidden>
+        <h3>Create your account</h3>
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>Password<input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
+        <span class="form-hint">Use at least 10 characters.</span>
+        <button class="dialog-submit" type="submit">Create account</button>
+        <p>Already registered? <button id="showLogin" class="inline-action" type="button">Sign in</button></p>
+      </form>
+    </div>
+    <section id="accountPanel" hidden>
+      <div class="account-summary"><span>Signed in as</span><strong id="accountEmail"></strong><button id="logoutButton" class="inline-action" type="button">Sign out</button></div>
+      <div class="account-list-section"><h3>Saved products</h3><div id="wishlistItems" class="account-list"></div></div>
+      <div class="account-list-section"><h3>Price alerts</h3><div id="alertItems" class="account-list"></div></div>
+      <div class="account-list-section"><h3>Notifications</h3><div id="notificationItems" class="account-list"></div></div>
+    </section>
+    <p id="accountStatus" class="dialog-status" role="status" aria-live="polite"></p>
+  </dialog>
+
+  <dialog id="alertDialog" class="app-dialog alert-dialog">
+    <div class="dialog-heading">
+      <div><span class="eyebrow">PRICE TRACKING</span><h2>Set a price alert.</h2></div>
+      <button class="dialog-close" type="button" data-close-dialog="alertDialog" aria-label="Close">×</button>
+    </div>
+    <form id="alertForm" class="dialog-form">
+      <p id="alertProductName" class="alert-product-name"></p>
+      <label>Notify me when the price reaches
+        <input id="alertTargetPrice" name="target_price" type="number" min="0.01" step="0.01" required>
+      </label>
+      <span class="form-hint">Alerts are evaluated when an offer price is added or updated.</span>
+      <button class="dialog-submit" type="submit">Save price alert</button>
+    </form>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>

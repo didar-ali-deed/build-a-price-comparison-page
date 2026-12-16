@@ -1,7 +1,9 @@
 """Validated API schemas for products, offers, and comparisons."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -17,6 +19,21 @@ class PriceOffer(BaseModel):
     currency: str = Field(default="PKR", pattern=r"^[A-Z]{3}$")
     stock_status: Literal["In stock", "Limited stock", "Out of stock"] = "In stock"
     product_url: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("product_url")
+    @classmethod
+    def product_url_must_be_safe_http_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme.lower() not in {"http", "https"}
+            or not parsed.netloc
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise ValueError("Product URLs must be valid HTTP or HTTPS links.")
+        return value
 
 
 class Product(BaseModel):
@@ -42,12 +59,14 @@ class ProductSummary(BaseModel):
     description: str
     lowest_price: Decimal
     offer_count: int
+    is_available: bool
 
 
 class CatalogResponse(BaseModel):
     items: list[ProductSummary]
     total: int
     categories: list[str]
+    brands: list[str]
     data_notice: str
 
 
@@ -88,3 +107,83 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     service: str
     version: str
+
+
+
+class PriceHistoryPoint(BaseModel):
+    offer_id: str
+    store: str
+    price: Decimal
+    currency: str
+    recorded_at: datetime
+
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if "@" not in normalized or "." not in normalized.rsplit("@", 1)[-1]:
+            raise ValueError("Enter a valid email address.")
+        return normalized
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class UserPublic(BaseModel):
+    id: int
+    email: str
+    created_at: datetime
+    is_admin: bool = False
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserPublic
+
+
+class WishlistItem(BaseModel):
+    product: ProductSummary
+    saved_at: datetime
+
+
+class WishlistResponse(BaseModel):
+    items: list[WishlistItem]
+
+
+class PriceAlertCreate(BaseModel):
+    product_id: str = Field(min_length=1, max_length=40)
+    target_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    currency: str = Field(default="PKR", pattern=r"^[A-Z]{3}$")
+
+
+class PriceAlertResponse(BaseModel):
+    id: int
+    product_id: str
+    product_name: str
+    target_price: Decimal
+    currency: str
+    is_active: bool
+    triggered_at: datetime | None
+    created_at: datetime
+
+
+class NotificationResponse(BaseModel):
+    id: int
+    alert_id: int | None
+    message: str
+    created_at: datetime
+    read_at: datetime | None

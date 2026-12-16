@@ -1,0 +1,26 @@
+services:
+  pricepilot:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      PRICEPILOT_DB_PATH: /app/data/pricepilot.sqlite3
+      PRICEPILOT_SECRET_KEY: ${PRICEPILOT_SECRET_KEY:?Set PRICEPILOT_SECRET_KEY in .env}
+      PRICEPILOT_ADMIN_EMAIL: ${PRICEPILOT_ADMIN_EMAIL:-}
+    volumes:
+      - pricepilot-data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pricepilot-data:

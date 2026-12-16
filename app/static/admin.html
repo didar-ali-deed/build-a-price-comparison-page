@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>PricePilot Admin</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/admin.css">
+  <script src="/static/admin.js" defer></script>
+</head>
+<body class="admin-page">
+  <header class="site-header">
+    <a class="brand" href="/"><span class="brand-mark">P</span><span>pricepilot<span class="brand-period">.</span></span></a>
+    <nav class="main-nav"><a href="/">Back to storefront</a><a href="/docs">API docs</a></nav>
+  </header>
+  <main class="admin-main">
+    <div class="eyebrow"><span class="eyebrow-line"></span> CATALOG MANAGEMENT</div>
+    <h1>Admin dashboard<span>.</span></h1>
+    <p class="admin-intro">Manage the product catalog and retailer offers stored in SQLite.</p>
+    <p id="adminStatus" class="status-message" role="status" aria-live="polite">Checking administrator access…</p>
+    <section class="admin-panel">
+      <h2>Add a product</h2>
+      <form id="productForm" class="admin-form">
+        <label>Product ID<input name="id" required maxlength="40" placeholder="camera-01"></label>
+        <label>Product name<input name="name" required maxlength="120"></label>
+        <label>Brand<input name="brand" required maxlength="80"></label>
+        <label>Category<input name="category" required maxlength="60"></label>
+        <label class="wide">Description<textarea name="description" required minlength="5" maxlength="400"></textarea></label>
+        <label>First retailer<input name="store" required maxlength="80"></label>
+        <label>Offer ID<input name="offer_id" required maxlength="40" placeholder="camera-store-a"></label>
+        <label>Price (PKR)<input name="price" type="number" min="0.01" step="0.01" required></label>
+        <label>Stock status<select name="stock_status"><option>In stock</option><option>Limited stock</option><option>Out of stock</option></select></label>
+        <label class="wide">Retailer product URL (optional)<input name="product_url" type="url" placeholder="https://store.example/product"></label>
+        <button class="dialog-submit wide" type="submit">Add product</button>
+      </form>
+    </section>
+    <section class="admin-panel">
+      <div class="admin-list-heading"><h2>Existing products</h2><button id="refreshProducts" class="account-button" type="button">Refresh</button></div>
+      <div id="adminProducts" class="admin-products"></div>
+    </section>
+  </main>
+</body>
+</html>
