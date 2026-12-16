@@ -128,8 +128,18 @@ def test_comparison_ignores_out_of_stock_offers(monkeypatch) -> None:
     product = PRODUCTS["headphones-01"].model_copy(
         update={
             "offers": [
-                PriceOffer(id="cheap-oos", store="Unavailable Shop", price=100, stock_status="Out of stock"),
-                PriceOffer(id="available", store="Available Shop", price=200, stock_status="In stock"),
+                PriceOffer(
+                    id="cheap-oos",
+                    store="Unavailable Shop",
+                    price=100,
+                    stock_status="Out of stock",
+                ),
+                PriceOffer(
+                    id="available",
+                    store="Available Shop",
+                    price=200,
+                    stock_status="In stock",
+                ),
                 PriceOffer(
                     id="limited",
                     store="Limited Shop",
