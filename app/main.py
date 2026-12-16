@@ -20,6 +20,7 @@ from app.schemas import (
     ComparisonResponse,
     HealthResponse,
     ProductDetailResponse,
+    Product as ProductInput,
     PriceHistoryPoint,
     RegisterRequest,
     LoginRequest,
@@ -120,6 +121,61 @@ def login(request: LoginRequest) -> AuthResponse:
 @app.get("/api/auth/me", response_model=UserPublic, tags=["Authentication"])
 def who_am_i(user: dict = Depends(current_user)) -> UserPublic:
     return UserPublic(**user)
+
+
+def current_admin(user: dict = Depends(current_user)) -> dict:
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Administrator access is required.")
+    return user
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "admin.html")
+
+
+@app.post(
+    "/api/admin/products",
+    response_model=ProductDetailResponse,
+    status_code=201,
+    tags=["Administration"],
+)
+def admin_create_product(
+    product: ProductInput,
+    user: dict = Depends(current_admin),
+) -> ProductDetailResponse:
+    if get_product(product.id) is not None:
+        raise HTTPException(status_code=409, detail="A product with this ID already exists.")
+    database.upsert_product(product)
+    return get_product_detail(product)
+
+
+@app.put(
+    "/api/admin/products/{product_id}",
+    response_model=ProductDetailResponse,
+    tags=["Administration"],
+)
+def admin_update_product(
+    product_id: str,
+    product: ProductInput,
+    user: dict = Depends(current_admin),
+) -> ProductDetailResponse:
+    if product.id != product_id:
+        raise HTTPException(status_code=422, detail="The URL and product IDs must match.")
+    if get_product(product_id) is None:
+        raise HTTPException(status_code=404, detail="Product not found.")
+    database.upsert_product(product)
+    updated = get_product(product_id)
+    return get_product_detail(updated)
+
+
+@app.delete("/api/admin/products/{product_id}", status_code=204, tags=["Administration"])
+def admin_delete_product(
+    product_id: str,
+    user: dict = Depends(current_admin),
+) -> None:
+    if not database.delete_product(product_id):
+        raise HTTPException(status_code=404, detail="Product not found.")
 
 
 @app.get("/api/wishlist", response_model=WishlistResponse, tags=["Wishlist"])

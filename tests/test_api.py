@@ -391,3 +391,66 @@ def test_price_alert_remains_active_when_target_is_not_met() -> None:
     assert created.status_code == 201
     assert created.json()["is_active"] is True
     assert created.json()["triggered_at"] is None
+
+
+
+def test_non_admin_user_cannot_manage_catalog() -> None:
+    token, _ = register_test_user()
+    response = client.post(
+        "/api/admin/products",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "id": "camera-01",
+            "name": "Sample Camera",
+            "brand": "LensCo",
+            "category": "Cameras",
+            "description": "A compact sample digital camera.",
+            "offers": [{"id": "camera-offer", "store": "Camera Shop", "price": 1000}],
+        },
+    )
+
+    assert response.status_code == 403
+
+
+def test_admin_can_create_update_and_delete_products(monkeypatch) -> None:
+    monkeypatch.setenv("PRICEPILOT_ADMIN_EMAIL", "admin@example.com")
+    token, _ = register_test_user("admin@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    product = {
+        "id": "camera-01",
+        "name": "Sample Camera",
+        "brand": "LensCo",
+        "category": "Cameras",
+        "description": "A compact sample digital camera.",
+        "offers": [
+            {
+                "id": "camera-offer",
+                "store": "Camera Shop",
+                "price": 1000,
+                "currency": "PKR",
+                "stock_status": "In stock",
+            }
+        ],
+    }
+
+    created = client.post("/api/admin/products", headers=headers, json=product)
+    updated_product = dict(product, description="An updated compact sample camera.")
+    updated = client.put(
+        "/api/admin/products/camera-01",
+        headers=headers,
+        json=updated_product,
+    )
+    deleted = client.delete("/api/admin/products/camera-01", headers=headers)
+
+    assert created.status_code == 201
+    assert updated.status_code == 200
+    assert updated.json()["product"]["description"] == "An updated compact sample camera."
+    assert deleted.status_code == 204
+    assert client.get("/api/products/camera-01").status_code == 404
+
+
+def test_admin_dashboard_is_served() -> None:
+    response = client.get("/admin")
+
+    assert response.status_code == 200
+    assert "PricePilot Admin" in response.text

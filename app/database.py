@@ -103,6 +103,13 @@ def _create_schema(connection: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at);
         """
     )
+    user_columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(users)").fetchall()
+    }
+    if "is_admin" not in user_columns:
+        connection.execute(
+            "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0"
+        )
 
 
 def _save_product(
@@ -334,10 +341,19 @@ def create_user(email: str, password_hash: str, password_salt: str) -> dict[str,
         now = datetime.now(timezone.utc).isoformat()
         cursor = connection.execute(
             """
-            INSERT INTO users (email, password_hash, password_salt, created_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO users (email, password_hash, password_salt, created_at, is_admin)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (email.lower(), password_hash, password_salt, now),
+            (
+                email.lower(),
+                password_hash,
+                password_salt,
+                now,
+                int(
+                    bool(os.getenv("PRICEPILOT_ADMIN_EMAIL"))
+                    and email.lower() == os.getenv("PRICEPILOT_ADMIN_EMAIL", "").strip().lower()
+                ),
+            ),
         )
         connection.commit()
         return get_user_by_id(cursor.lastrowid)
@@ -501,6 +517,17 @@ def mark_notification_read(user_id: int, notification_id: int) -> bool:
             """,
             (datetime.now(timezone.utc).isoformat(), notification_id, user_id),
         )
+        connection.commit()
+        return cursor.rowcount > 0
+    finally:
+        connection.close()
+
+
+
+def delete_product(product_id: str) -> bool:
+    connection = _connect()
+    try:
+        cursor = connection.execute("DELETE FROM products WHERE id = ?", (product_id,))
         connection.commit()
         return cursor.rowcount > 0
     finally:
