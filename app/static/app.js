@@ -48,6 +48,7 @@ const elements = {
   dataNotice: document.getElementById("dataNotice"),
   toast: document.getElementById("toast"),
   accountButton: document.getElementById("accountButton"),
+  adminLink: document.getElementById("adminLink"),
   accountDialog: document.getElementById("accountDialog"),
   authForms: document.getElementById("authForms"),
   loginForm: document.getElementById("loginForm"),
@@ -409,6 +410,7 @@ async function syncAccount() {
     state.alerts = [];
     state.notifications = [];
     elements.accountButton.textContent = "Sign in";
+    elements.adminLink.hidden = true;
     renderProducts(state.products);
     return;
   }
@@ -428,6 +430,7 @@ async function syncAccount() {
     state.alerts = results[2];
     state.notifications = results[3];
     elements.accountButton.textContent = "My account";
+    elements.adminLink.hidden = !state.user.is_admin;
     renderAccountPanel();
     renderProducts(state.products);
   } catch (error) {
@@ -436,6 +439,7 @@ async function syncAccount() {
     state.user = null;
     state.wishlist.clear();
     elements.accountButton.textContent = "Sign in";
+    elements.adminLink.hidden = true;
     showToast("Your session expired. Please sign in again.");
   }
 }
