@@ -100,8 +100,18 @@ def test_product_summary_prefers_a_purchasable_offer(monkeypatch) -> None:
     product = PRODUCTS["headphones-01"].model_copy(
         update={
             "offers": [
-                PriceOffer(id="cheap-oos", store="Unavailable Shop", price=100, stock_status="Out of stock"),
-                PriceOffer(id="available", store="Available Shop", price=200, stock_status="In stock"),
+                PriceOffer(
+                    id="cheap-oos",
+                    store="Unavailable Shop",
+                    price=100,
+                    stock_status="Out of stock",
+                ),
+                PriceOffer(
+                    id="available",
+                    store="Available Shop",
+                    price=200,
+                    stock_status="In stock",
+                ),
             ]
         }
     )
@@ -120,7 +130,12 @@ def test_comparison_ignores_out_of_stock_offers(monkeypatch) -> None:
             "offers": [
                 PriceOffer(id="cheap-oos", store="Unavailable Shop", price=100, stock_status="Out of stock"),
                 PriceOffer(id="available", store="Available Shop", price=200, stock_status="In stock"),
-                PriceOffer(id="limited", store="Limited Shop", price=250, stock_status="Limited stock"),
+                PriceOffer(
+                    id="limited",
+                    store="Limited Shop",
+                    price=250,
+                    stock_status="Limited stock",
+                ),
             ]
         }
     )
@@ -142,8 +157,18 @@ def test_comparison_returns_conflict_when_product_is_out_of_stock(monkeypatch) -
     product = PRODUCTS["watch-01"].model_copy(
         update={
             "offers": [
-                PriceOffer(id="unavailable-a", store="Store A", price=100, stock_status="Out of stock"),
-                PriceOffer(id="unavailable-b", store="Store B", price=120, stock_status="Out of stock"),
+                PriceOffer(
+                    id="unavailable-a",
+                    store="Store A",
+                    price=100,
+                    stock_status="Out of stock",
+                ),
+                PriceOffer(
+                    id="unavailable-b",
+                    store="Store B",
+                    price=120,
+                    stock_status="Out of stock",
+                ),
             ]
         }
     )
