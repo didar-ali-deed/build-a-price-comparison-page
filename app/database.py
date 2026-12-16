@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from decimal import Decimal
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -134,7 +135,13 @@ def _save_product(
     )
 
     if replace_offers:
-        connection.execute("DELETE FROM offers WHERE product_id = ?", (product.id,))
+        incoming_ids = [offer.id for offer in product.offers]
+        placeholders = ",".join("?" for _ in incoming_ids)
+        connection.execute(
+            f"UPDATE offers SET stock_status = 'Out of stock' "
+            f"WHERE product_id = ? AND id NOT IN ({placeholders})",
+            (product.id, *incoming_ids),
+        )
 
     for offer in product.offers:
         existing = connection.execute(
@@ -207,7 +214,10 @@ def _evaluate_price_alerts(connection: sqlite3.Connection, product_id: str) -> N
     now = datetime.now(timezone.utc).isoformat()
     for alert in alerts:
         current_price = prices_by_currency.get(alert["currency"])
-        if current_price is not None and float(current_price) <= float(alert["target_price"]):
+        if (
+            current_price is not None
+            and Decimal(str(current_price)) <= Decimal(alert["target_price"])
+        ):
             connection.execute(
                 """
                 UPDATE price_alerts
@@ -234,6 +244,7 @@ def initialize_database() -> None:
     """Create the SQLite schema and seed the catalog on first run."""
     connection = _connect()
     try:
+        connection.execute("PRAGMA journal_mode = WAL")
         _create_schema(connection)
         count = connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]
         if count == 0:

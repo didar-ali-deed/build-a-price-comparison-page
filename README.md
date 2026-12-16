@@ -98,6 +98,12 @@ Open the application at http://127.0.0.1:8000.
 | GET | /api/categories | Available product categories |
 | GET | /api/products | Search, filter, sort, and list products |
 | GET | /api/products/{product_id} | Product details and sorted offers |
+| GET | /api/products/{product_id}/price-history | Historical retailer price observations |
+| POST | /api/auth/register, /api/auth/login | Register and authenticate |
+| GET/POST/DELETE | /api/wishlist | Manage saved products |
+| GET/POST/DELETE | /api/alerts | Manage target-price alerts |
+| GET | /api/notifications | Read in-app notifications |
+| POST/PUT/DELETE | /api/admin/products | Admin catalog management |
 | POST | /api/compare | Compare between two and four products |
 | GET | /api/data-notice | Explain the bundled sample data |
 
@@ -126,7 +132,7 @@ ruff check app tests
 pytest
 ~~~
 
-The test suite covers health checks, catalog search and filtering, ordering, product details, comparison calculations, invalid requests, missing products, and homepage delivery.
+The test suite covers health checks and security headers, catalog search and filtering, pagination, price history, stock-aware comparisons, authentication, wishlist ownership, price-alert triggering, admin permissions, and homepage delivery.
 
 ## Run with Docker
 
@@ -141,7 +147,7 @@ Then visit http://localhost:8000.
 
 The bundled catalog remains illustrative sample data, but it is now persisted in a local SQLite database at data/pricepilot.sqlite3. The database is created and seeded automatically on first startup. Set PRICEPILOT_DB_PATH to choose another SQLite file. Set PRICEPILOT_SECRET_KEY to a long, random secret before deploying; the built-in fallback is for local development only. Set PRICEPILOT_ADMIN_EMAIL before registering the administrator account; only that account receives admin privileges. Price-history rows are recorded when an offer is first inserted or its price/currency changes. Price alerts are evaluated when stored offer prices are inserted or updated and create in-app notifications; email delivery is not configured. The application still does not fetch live retailer prices, so it is **not a live shopping comparison service**.
 
-A production extension could add a persistent database, scheduled ingestion from retailer-approved APIs or feeds, source attribution and price timestamps, currency conversion, user watchlists, and monitoring. Any real retailer integration should follow that provider's terms and published API limits. Until those integrations exist, the UI and API explicitly identify the catalog as sample data.
+For production, configure a strong PRICEPILOT_SECRET_KEY and PRICEPILOT_ADMIN_EMAIL, persist the /app/data volume, terminate TLS at a trusted reverse proxy, and back up the SQLite database. The app sets baseline browser security headers and uses SQLite WAL mode. A larger multi-instance deployment should migrate to PostgreSQL and add distributed rate limiting and centralized monitoring. A production extension could also add scheduled ingestion from retailer-approved APIs or feeds, source attribution and price timestamps, and currency conversion. Any real retailer integration should follow that provider's terms and published API limits. Until those integrations exist, the UI and API explicitly identify the catalog as sample data.
 
 ## License and attribution
 

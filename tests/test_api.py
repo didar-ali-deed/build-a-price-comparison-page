@@ -454,3 +454,92 @@ def test_admin_dashboard_is_served() -> None:
 
     assert response.status_code == 200
     assert "PricePilot Admin" in response.text
+
+
+
+def test_product_summary_marks_fully_unavailable_products(monkeypatch) -> None:
+    original = database.get_product_by_id("watch-01")
+    assert original is not None
+    unavailable = original.model_copy(
+        update={
+            "offers": [
+                PriceOffer(
+                    id="watch-oos-a",
+                    store="Unavailable A",
+                    price=100,
+                    stock_status="Out of stock",
+                ),
+                PriceOffer(
+                    id="watch-oos-b",
+                    store="Unavailable B",
+                    price=120,
+                    stock_status="Out of stock",
+                ),
+            ]
+        }
+    )
+    database.upsert_product(unavailable, replace_offers=True)
+
+    response = client.get("/api/products/watch-01")
+
+    assert response.status_code == 200
+    assert response.json()["product"]["is_available"] is False
+
+
+def test_price_history_records_price_changes() -> None:
+    original = database.get_product_by_id("watch-01")
+    assert original is not None
+    first_offer = original.offers[0]
+    changed_offer = first_offer.model_copy(update={"price": first_offer.price - Decimal("100")})
+    updated = original.model_copy(
+        update={
+            "offers": [changed_offer, *original.offers[1:]],
+        }
+    )
+    database.upsert_product(updated)
+
+    response = client.get("/api/products/watch-01/price-history")
+    matching = [point for point in response.json() if point["offer_id"] == first_offer.id]
+
+    assert response.status_code == 200
+    assert len(matching) == 2
+    assert Decimal(matching[-1]["price"]) == changed_offer.price
+
+
+def test_price_alert_triggers_after_a_later_price_update() -> None:
+    token, _ = register_test_user()
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post(
+        "/api/alerts",
+        headers=headers,
+        json={"product_id": "watch-01", "target_price": "8000", "currency": "PKR"},
+    )
+    assert created.status_code == 201
+    assert created.json()["is_active"] is True
+
+    product = database.get_product_by_id("watch-01")
+    assert product is not None
+    best_offer = min(product.offers, key=lambda offer: offer.price)
+    updated_best = best_offer.model_copy(update={"price": Decimal("7000")})
+    updated = product.model_copy(
+        update={
+            "offers": [
+                updated_best if offer.id == best_offer.id else offer
+                for offer in product.offers
+            ]
+        }
+    )
+    database.upsert_product(updated)
+
+    alerts = client.get("/api/alerts", headers=headers).json()
+    notifications = client.get("/api/notifications", headers=headers).json()
+
+    assert alerts[0]["is_active"] is False
+    assert len(notifications) == 1
+
+
+def test_security_headers_are_present() -> None:
+    response = client.get("/api/health")
+
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"

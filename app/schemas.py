@@ -59,6 +59,7 @@ class ProductSummary(BaseModel):
     description: str
     lowest_price: Decimal
     offer_count: int
+    is_available: bool
 
 
 class CatalogResponse(BaseModel):

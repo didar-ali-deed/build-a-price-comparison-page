@@ -33,6 +33,7 @@ def _summary(product: Product) -> ProductSummary:
         description=product.description,
         lowest_price=lowest_price,
         offer_count=len(product.offers),
+        is_available=bool(available),
     )
 
 
