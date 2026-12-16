@@ -89,7 +89,10 @@ def compare(request: ComparisonRequest) -> ComparisonResponse:
             status_code=404,
             detail={"message": "One or more products were not found.", "product_ids": missing},
         )
-    return compare_products(request.product_ids)
+    try:
+        return compare_products(request.product_ids)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 @app.get("/api/data-notice", tags=["System"])

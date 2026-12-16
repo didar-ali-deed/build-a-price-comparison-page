@@ -13,8 +13,17 @@ from app.schemas import (
 )
 
 
+def _available_offers(product: Product):
+    """Return offers that can currently be purchased."""
+    return [offer for offer in product.offers if offer.stock_status != "Out of stock"]
+
+
 def _summary(product: Product) -> ProductSummary:
-    lowest_price = min(offer.price for offer in product.offers)
+    available = _available_offers(product)
+    # Keep an indicative price visible for unavailable products, but prefer
+    # a purchasable offer whenever one exists.
+    price_offers = available or product.offers
+    lowest_price = min(offer.price for offer in price_offers)
     return ProductSummary(
         id=product.id,
         name=product.name,
@@ -73,7 +82,10 @@ def get_product(product_id: str) -> Product | None:
 
 
 def get_product_detail(product: Product) -> ProductDetailResponse:
-    offers = sorted(product.offers, key=lambda offer: offer.price)
+    offers = sorted(
+        product.offers,
+        key=lambda offer: (offer.stock_status == "Out of stock", offer.price),
+    )
     return ProductDetailResponse(
         product=_summary(product),
         offers=offers,
@@ -89,7 +101,9 @@ def compare_products(product_ids: list[str]) -> ComparisonResponse:
 
     for product_id in product_ids:
         product = PRODUCTS[product_id]
-        offers = sorted(product.offers, key=lambda offer: offer.price)
+        offers = sorted(_available_offers(product), key=lambda offer: offer.price)
+        if not offers:
+            raise ValueError(f"No in-stock offers are available for {product.name}.")
         lowest = offers[0].price
         highest = offers[-1].price
         total_lowest += lowest

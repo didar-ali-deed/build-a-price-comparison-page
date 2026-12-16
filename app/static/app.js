@@ -8,7 +8,8 @@ const state = {
   productCache: new Map(),
   selected: new Set(),
   detailCache: new Map(),
-  toastTimer: null
+  toastTimer: null,
+  catalogController: null
 };
 
 const elements = {
@@ -149,6 +150,11 @@ function updateTray() {
 }
 
 async function loadProducts() {
+  if (state.catalogController) {
+    state.catalogController.abort();
+  }
+  const controller = new AbortController();
+  state.catalogController = controller;
   elements.status.textContent = "Loading products…";
   elements.status.hidden = false;
   const params = new URLSearchParams();
@@ -157,7 +163,10 @@ async function loadProducts() {
   params.set("sort_by", state.sortBy);
 
   try {
-    const payload = await requestJSON("/api/products?" + params.toString());
+    const payload = await requestJSON("/api/products?" + params.toString(), {
+      signal: controller.signal
+    });
+    if (controller.signal.aborted) return;
     state.products = payload.items;
     payload.items.forEach(function (product) {
       state.productCache.set(product.id, product);
@@ -168,9 +177,14 @@ async function loadProducts() {
     elements.dataNotice.textContent = payload.data_notice;
     updateTray();
   } catch (error) {
+    if (error.name === "AbortError") return;
     elements.status.textContent = "Could not load products. Please refresh and try again.";
     elements.grid.innerHTML = "";
     showToast(error.message);
+  } finally {
+    if (state.catalogController === controller) {
+      state.catalogController = null;
+    }
   }
 }
 
@@ -331,7 +345,9 @@ document.getElementById("closeComparison").addEventListener("click", function ()
 document.getElementById("resetFilters").addEventListener("click", function () {
   state.query = "";
   state.category = "All";
+  state.sortBy = "price_asc";
   elements.search.value = "";
+  elements.sort.value = state.sortBy;
   loadProducts();
 });
 
