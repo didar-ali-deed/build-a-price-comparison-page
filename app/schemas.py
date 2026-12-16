@@ -1,5 +1,6 @@
 """Validated API schemas for products, offers, and comparisons."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 from urllib.parse import urlsplit
@@ -104,3 +105,12 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     service: str
     version: str
+
+
+
+class PriceHistoryPoint(BaseModel):
+    offer_id: str
+    store: str
+    price: Decimal
+    currency: str
+    recorded_at: datetime

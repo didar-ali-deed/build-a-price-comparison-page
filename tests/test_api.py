@@ -6,11 +6,17 @@ import pytest
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
 
-from app.data import PRODUCTS
+from app import database
 from app.main import app
 from app.schemas import PriceOffer
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def isolated_sqlite_database(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "pricepilot-test.sqlite3")
+    database.initialize_database()
 
 
 def test_health_endpoint() -> None:
@@ -115,7 +121,7 @@ def test_product_summary_prefers_a_purchasable_offer(monkeypatch) -> None:
             ]
         }
     )
-    monkeypatch.setitem(PRODUCTS, product.id, product)
+    database.upsert_product(product, replace_offers=True)
 
     response = client.get("/api/products/headphones-01")
 
@@ -213,3 +219,35 @@ def test_product_offer_accepts_https_product_urls() -> None:
     )
 
     assert offer.product_url == "https://example.com/product"
+
+
+
+def test_price_history_endpoint_returns_seeded_observations() -> None:
+    response = client.get("/api/products/headphones-01/price-history")
+
+    assert response.status_code == 200
+    history = response.json()
+    assert len(history) == 3
+    assert {point["store"] for point in history} == {
+        "Tech Avenue",
+        "Gadget House",
+        "Digital Depot",
+    }
+
+
+def test_price_history_returns_404_for_unknown_product() -> None:
+    response = client.get("/api/products/not-a-product/price-history")
+
+    assert response.status_code == 404
+
+
+def test_sqlite_product_updates_persist_across_connections() -> None:
+    original = database.get_product_by_id("watch-01")
+    assert original is not None
+    updated = original.model_copy(update={"name": "Updated Smart Watch"})
+    database.upsert_product(updated)
+
+    reloaded = database.get_product_by_id("watch-01")
+
+    assert reloaded is not None
+    assert reloaded.name == "Updated Smart Watch"

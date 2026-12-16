@@ -8,6 +8,8 @@ PricePilot is a small, full-stack product price comparison demo. It turns the or
 
 - Responsive browser interface with product search, category filters, and sorting.
 - Product detail endpoint showing purchasable offers first, ordered by price, with unavailable offers clearly listed last.
+- SQLite-backed product and retailer-offer storage, automatically initialized and seeded on first run.
+- Historical price observations recorded when a retailer offer's price changes, available at /api/products/{product_id}/price-history.
 - Comparison calculations exclude out-of-stock offers and return HTTP 409 when a product has no purchasable offers.
 - Optional retailer product links are restricted to HTTP/HTTPS URLs and open safely in a new tab.
 - Compare two to four selected products in one request.
@@ -18,7 +20,7 @@ PricePilot is a small, full-stack product price comparison demo. It turns the or
 
 ## Technology
 
-- **Backend:** Python 3.10+, FastAPI, Pydantic
+- **Backend:** Python 3.10+, FastAPI, Pydantic, SQLite (Python standard library)
 - **ASGI server:** Uvicorn
 - **Frontend:** HTML, CSS, and vanilla JavaScript
 - **Testing and quality:** pytest, HTTPX, Ruff, GitHub Actions
@@ -30,6 +32,7 @@ PricePilot is a small, full-stack product price comparison demo. It turns the or
 .
 ├── app/
 │   ├── main.py                 # FastAPI app and HTTP routes
+│   ├── database.py             # SQLite persistence and price history
 │   ├── schemas.py              # Pydantic request/response models
 │   ├── data.py                 # Clearly labelled demo product catalog
 │   ├── services/
@@ -132,7 +135,7 @@ Then visit http://localhost:8000.
 
 ## Data and production scope
 
-The bundled catalog is intentionally static and in-memory so the project can run without API keys, paid services, database setup, or retailer access. This makes the repository reproducible for learning and demonstration, but it is **not a live shopping comparison service**.
+The bundled catalog remains illustrative sample data, but it is now persisted in a local SQLite database at data/pricepilot.sqlite3. The database is created and seeded automatically on first startup. Set PRICEPILOT_DB_PATH to choose another SQLite file. Price-history rows are recorded when an offer is first inserted or its price/currency changes. The application still does not fetch live retailer prices, so it is **not a live shopping comparison service**.
 
 A production extension could add a persistent database, scheduled ingestion from retailer-approved APIs or feeds, source attribution and price timestamps, currency conversion, user watchlists, and monitoring. Any real retailer integration should follow that provider's terms and published API limits. Until those integrations exist, the UI and API explicitly identify the catalog as sample data.
 

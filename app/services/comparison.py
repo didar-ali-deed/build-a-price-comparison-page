@@ -2,7 +2,8 @@
 
 from decimal import Decimal
 
-from app.data import DATA_NOTICE, PRODUCTS
+from app.data import DATA_NOTICE
+from app.database import get_product_by_id, get_products, get_product_price_history
 from app.schemas import (
     CatalogResponse,
     ComparisonItem,
@@ -36,7 +37,7 @@ def _summary(product: Product) -> ProductSummary:
 
 
 def get_categories() -> list[str]:
-    return sorted({product.category for product in PRODUCTS.values()})
+    return sorted({product.category for product in get_products()})
 
 
 def list_products(
@@ -45,7 +46,7 @@ def list_products(
     sort_by: str = "price_asc",
     limit: int = 50,
 ) -> CatalogResponse:
-    products = list(PRODUCTS.values())
+    products = get_products()
     if query:
         needle = query.casefold().strip()
         products = [
@@ -78,7 +79,7 @@ def list_products(
 
 
 def get_product(product_id: str) -> Product | None:
-    return PRODUCTS.get(product_id)
+    return get_product_by_id(product_id)
 
 
 def get_product_detail(product: Product) -> ProductDetailResponse:
@@ -125,3 +126,9 @@ def compare_products(product_ids: list[str]) -> ComparisonResponse:
         potential_savings=potential_savings,
         data_notice=DATA_NOTICE,
     )
+
+
+
+def get_price_history(product_id: str) -> list[dict[str, str]]:
+    """Return recorded retailer price observations for a product."""
+    return get_product_price_history(product_id)

@@ -9,22 +9,28 @@ from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.data import DATA_NOTICE
+from app.database import initialize_database
 from app.schemas import (
     CatalogResponse,
     ComparisonRequest,
     ComparisonResponse,
     HealthResponse,
     ProductDetailResponse,
+    PriceHistoryPoint,
 )
 from app.services.comparison import (
     compare_products,
     get_categories,
     get_product,
     get_product_detail,
+    get_price_history,
     list_products,
 )
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+# Initialize the local SQLite catalog before serving API requests.
+initialize_database()
 
 app = FastAPI(
     title="PricePilot API",
@@ -79,6 +85,17 @@ def product_detail(product_id: str) -> ProductDetailResponse:
     if product is None:
         raise HTTPException(status_code=404, detail="Product not found.")
     return get_product_detail(product)
+
+
+@app.get(
+    "/api/products/{product_id}/price-history",
+    response_model=list[PriceHistoryPoint],
+    tags=["Catalog"],
+)
+def product_price_history(product_id: str) -> list[PriceHistoryPoint]:
+    if get_product(product_id) is None:
+        raise HTTPException(status_code=404, detail="Product not found.")
+    return [PriceHistoryPoint(**point) for point in get_price_history(product_id)]
 
 
 @app.post("/api/compare", response_model=ComparisonResponse, tags=["Comparison"])
